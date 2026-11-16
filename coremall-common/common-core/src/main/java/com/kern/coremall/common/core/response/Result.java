@@ -1,11 +1,11 @@
-package com.kern.coremall.core.response;
+package com.kern.coremall.common.core.response;
 
 
 import java.io.Serial;
 import java.io.Serializable;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.kern.coremall.core.exception.ErrorCode;
+import com.kern.coremall.common.core.exception.ErrorCode;
 import lombok.Getter;
 import org.slf4j.MDC;
 

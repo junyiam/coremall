@@ -1,4 +1,4 @@
-package com.kern.coremall.core.response;
+package com.kern.coremall.common.core.response;
 
 
 import lombok.Getter;

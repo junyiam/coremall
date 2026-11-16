@@ -1,4 +1,4 @@
-package com.kern.coremall.core.exception;
+package com.kern.coremall.common.core.exception;
 
 
 import lombok.Getter;
