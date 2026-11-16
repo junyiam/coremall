@@ -14,12 +14,14 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-boot.version>4.0.9</spring-boot.version>
         <spring-cloud.version>2025.0.0</spring-cloud.version>
-        <mybatis-starter.version>3.0.4</mybatis-starter.version>
+        <!-- 与 Spring Boot 4.0.x 匹配的 MyBatis starter 版本 -->
+        <mybatis-starter.version>4.0.1</mybatis-starter.version>
         <mapstruct.version>1.6.3</mapstruct.version>
     </properties>
 
     <modules>
         <module>coremall-common</module>
+        <module>coremall-product</module>
     </modules>
 
     <dependencyManagement>
@@ -42,6 +44,11 @@
             <dependency>
                 <groupId>org.mybatis.spring.boot</groupId>
                 <artifactId>mybatis-spring-boot-starter</artifactId>
+                <version>${mybatis-starter.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mybatis.spring.boot</groupId>
+                <artifactId>mybatis-spring-boot-starter-test</artifactId>
                 <version>${mybatis-starter.version}</version>
             </dependency>
             <!-- MapStruct：统一管理版本，需要的模块自行声明依赖，公共库不主动引入 -->
@@ -82,6 +89,18 @@
                             </exclude>
                         </excludes>
                     </configuration>
+                    <!-- 由于父 POM 是自定义 coremall（非 spring-boot-starter-parent），不会自动
+                         绑定 repackage；这里在 package 阶段显式执行 repackage，生成可执行 jar，
+                         被所有声明了本插件的 Spring Boot 应用模块继承 -->
+                    <executions>
+                        <execution>
+                            <id>spring-boot-repackage</id>
+                            <phase>package</phase>
+                            <goals>
+                                <goal>repackage</goal>
+                            </goals>
+                        </execution>
+                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>
