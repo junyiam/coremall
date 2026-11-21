@@ -1,9 +1,0 @@
-spring:
-  application:
-    name: coremall-product
-
-server:
-  port: 8081
-
-
-

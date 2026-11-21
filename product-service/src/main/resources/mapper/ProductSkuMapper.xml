@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kern.coremall.productservice.mapper.ProductSkuMapper">
+
+    <!-- 批量插入 SKU。id/create_time/update_time 由数据库自增/默认值填充；
+         create_by/update_by 未纳入，需要时由业务侧填充或改用 MetaObjectHandler -->
+    <insert id="insertBatch">
+        INSERT INTO t_product_sku
+        (`spu_id`, `sku_code`, `sku_name`, `spec_json`, `price`, `stock`, `status`, `version`, `deleted`)
+        VALUES
+        <foreach collection="skus" item="sku" separator=",">
+            (#{sku.skuId}, #{sku.skuCode}, #{sku.skuName}, #{sku.specJson},
+             #{sku.price}, #{sku.stock}, #{sku.status}, #{sku.version}, #{sku.deleted})
+        </foreach>
+    </insert>
+
+</mapper>
