@@ -1,0 +1,31 @@
+package com.juny.coremall.product.api.dto.request;
+
+
+import com.juny.coremall.product.api.dto.comm.SkuDTO;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+/**
+ *
+ * Created by jun.Y on 2026/12/10
+ */
+public record UpdateProductRequest(
+        @NotNull(message = "商品ID不能为空")
+        @Positive(message = "商品ID必须为正数")
+        Long productId,
+
+        @Size(max = 128, message = "商品名称不能超过128字符")
+        String productName,
+
+        @Size(max = 64, message = "品牌名称不能超过64字符")
+        String brandName,
+
+        @Size(max = 200, message = "单次最多更新200个SKU")
+        @Valid
+        List<SkuDTO> skus
+) {
+}

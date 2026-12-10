@@ -34,3 +34,6 @@ build/
 
 ### CLAUDE ###
 CLAUDE.md
+
+### log ###
+*.log

@@ -1,0 +1,17 @@
+package com.juny.coremall.product.api.dto.response;
+
+import java.math.BigDecimal;
+import java.util.Map;
+
+/**
+ *
+ * Created by jun.Y on 2026/12/10
+ */
+public record SkuDetailResponse(
+        Long skuId,
+        String skuName,
+        BigDecimal price,
+        Map<String, String> attributes,
+        String status
+) {
+}
