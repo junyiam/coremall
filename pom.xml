@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns:xsi="http://www.w3.org/2000/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
          https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
@@ -27,15 +27,29 @@
         <module>coremall-bff</module>
     </modules>
 
+    <!--
+      全工程第三方版本号唯一登记处。
+      子模块 pom 一律不得再写 <version>（内部模块、Boot BOM 已托管者同样不写）。
+      升级框架只改这里。
+    -->
     <properties>
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Dubbo：注意不要 import dubbo-bom，它把 spring-* 钉在 5.3.x、jackson 钉在 2.13.x，
+             与 Boot 3.5（Spring 6 / Jackson 2.21）冲突；改为显式管理实际使用的构件 -->
+        <dubbo.version>3.3.7</dubbo.version>
+        <mybatis-plus.version>3.5.9</mybatis-plus.version>
+        <rocketmq-spring.version>2.3.3</rocketmq-spring.version>
+        <mapstruct.version>1.6.2</mapstruct.version>
+        <!-- lombok 版本由 Spring Boot BOM 托管（当前 1.18.46），不在此重复声明 -->
+        <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <!-- 内部模块统一版本，子模块依赖时不再写 <version> -->
+            <!-- ========== 内部模块：子模块依赖时不写版本 ========== -->
             <dependency>
                 <groupId>com.juny.coremall</groupId>
                 <artifactId>coremall-comm</artifactId>
@@ -45,6 +59,58 @@
                 <groupId>com.juny.coremall</groupId>
                 <artifactId>coremall-product-api</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+
+            <!-- ========== Dubbo：显式管理用到的构件，规避 dubbo-bom 的 Spring5 降级 ========== -->
+            <dependency>
+                <groupId>org.apache.dubbo</groupId>
+                <artifactId>dubbo</artifactId>
+                <version>${dubbo.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.dubbo</groupId>
+                <artifactId>dubbo-spring-boot-starter</artifactId>
+                <version>${dubbo.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.dubbo</groupId>
+                <artifactId>dubbo-nacos-spring-boot-starter</artifactId>
+                <version>${dubbo.version}</version>
+            </dependency>
+
+            <!-- ========== MyBatis-Plus：官方 BOM 仅管理 com.baomidou 自身构件，无第三方降级风险 ========== -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-bom</artifactId>
+                <version>${mybatis-plus.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- ========== RocketMQ ========== -->
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-spring-boot-starter</artifactId>
+                <version>${rocketmq-spring.version}</version>
+            </dependency>
+
+            <!-- ========== MapStruct（含注解处理器） ========== -->
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct-processor</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+
+            <!-- ========== Lombok × MapStruct 桥接 ========== -->
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok-mapstruct-binding</artifactId>
+                <version>${lombok-mapstruct-binding.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

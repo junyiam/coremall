@@ -15,33 +15,9 @@
     <artifactId>coremall-product-provider</artifactId>
     <packaging>jar</packaging>
     <name>coremall-product-provider</name>
-    <description>商品服务实现：DDD 分层、Dubbo Provider、MyBatis-Plus、ShardingSphere</description>
+    <description>商品服务实现：DDD 分层、Dubbo Provider、MyBatis-Plus</description>
 
-    <properties>
-        <!-- 框架版本（java.version / 编码等统一由根 pom 管理） -->
-        <dubbo.version>3.3.0</dubbo.version>
-        <mybatis-plus.version>3.5.9</mybatis-plus.version>
-        <shardingsphere.version>5.5.0</shardingsphere.version>
-        <rocketmq-spring.version>2.3.3</rocketmq-spring.version>
-        <mapstruct.version>1.6.2</mapstruct.version>
-        <lombok.version>1.18.34</lombok.version>
-        <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
-        <archunit.version>1.3.0</archunit.version>
-    </properties>
-
-    <dependencyManagement>
-        <dependencies>
-            <!-- Spring Boot BOM 已由 parent 提供，此处无需重复导入 -->
-            <!-- Dubbo BOM：统一管理 dubbo 相关组件版本 -->
-            <dependency>
-                <groupId>org.apache.dubbo</groupId>
-                <artifactId>dubbo-bom</artifactId>
-                <version>${dubbo.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
+    <!-- 所有第三方版本号统一由根 pom dependencyManagement 管理，本 pom 不出现 <version> -->
 
     <dependencies>
         <!-- ==================== 内部契约（只依赖 api，不依赖实现；版本由根 pom 管理） ==================== -->
@@ -100,23 +76,16 @@
             </exclusions>
         </dependency>
 
-        <!-- ==================== MyBatis-Plus + ShardingSphere + MySQL ==================== -->
+        <!-- ==================== MyBatis-Plus + MySQL ==================== -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
-            <version>${mybatis-plus.version}</version>
         </dependency>
         <!-- MyBatis-Plus 3.5.9+ 需显式引入 jsqlparser -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-jsqlparser</artifactId>
-            <version>${mybatis-plus.version}</version>
         </dependency>
-<!--        <dependency>-->
-<!--            <groupId>org.apache.shardingsphere</groupId>-->
-<!--            <artifactId>shardingsphere-jdbc-core-spring-boot-starter</artifactId>-->
-<!--            <version>${shardingsphere.version}</version>-->
-<!--        </dependency>-->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
@@ -124,21 +93,32 @@
         </dependency>
 
         <!-- ==================== RocketMQ ==================== -->
-<!--        <dependency>-->
-<!--            <groupId>org.apache.rocketmq</groupId>-->
-<!--            <artifactId>rocketmq-spring-boot-starter</artifactId>-->
-<!--            <version>${rocketmq-spring.version}</version>-->
-<!--            <exclusions>-->
-<!--                <exclusion>-->
-<!--                    <groupId>org.junit.platform</groupId>-->
-<!--                    <artifactId>*</artifactId>-->
-<!--                </exclusion>-->
-<!--                <exclusion>-->
-<!--                    <groupId>org.junit.jupiter</groupId>-->
-<!--                    <artifactId>*</artifactId>-->
-<!--                </exclusion>-->
-<!--            </exclusions>-->
-<!--        </dependency>-->
+        <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-spring-boot-starter</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.junit.platform</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.junit.jupiter</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Spring Cache 抽象：提供 CacheManager、@Cacheable 等支持 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+
+        <!-- Caffeine 本地缓存实现 -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
 
         <!-- ==================== Redis 缓存 ==================== -->
         <dependency>
@@ -154,7 +134,6 @@
         <dependency>
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
-            <version>${mapstruct.version}</version>
         </dependency>
 
         <!-- ==================== Lombok ==================== -->
@@ -180,13 +159,6 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- ArchUnit：分层约束测试 -->
-<!--        <dependency>-->
-<!--            <groupId>com.tngtech.archunit</groupId>-->
-<!--            <artifactId>archunit-junit5</artifactId>-->
-<!--            <version>${archunit.version}</version>-->
-<!--            <scope>test</scope>-->
-<!--        </dependency>-->
     </dependencies>
 
     <build>
@@ -199,23 +171,20 @@
                     <source>${java.version}</source>
                     <target>${java.version}</target>
                     <annotationProcessorPaths>
-                        <!-- 1. Lombok 必须最先 -->
+                        <!-- 1. Lombok 必须最先（版本由 Spring Boot BOM 管理） -->
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
-                            <version>${lombok.version}</version>
                         </path>
-                        <!-- 2. Lombok 与 MapStruct 桥接 -->
+                        <!-- 2. Lombok 与 MapStruct 桥接（版本由根 pom 管理） -->
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok-mapstruct-binding</artifactId>
-                            <version>${lombok-mapstruct-binding.version}</version>
                         </path>
-                        <!-- 3. MapStruct 处理器 -->
+                        <!-- 3. MapStruct 处理器（版本由根 pom 管理） -->
                         <path>
                             <groupId>org.mapstruct</groupId>
                             <artifactId>mapstruct-processor</artifactId>
-                            <version>${mapstruct.version}</version>
                         </path>
                     </annotationProcessorPaths>
                     <compilerArgs>
@@ -249,12 +218,7 @@
                 </configuration>
             </plugin>
 
-            <!-- ==================== Surefire：测试引擎对齐 ==================== -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.3</version>
-            </plugin>
+            <!-- Surefire 版本由 spring-boot-starter-parent 统一管理，不再显式声明 -->
         </plugins>
     </build>
 </project>
