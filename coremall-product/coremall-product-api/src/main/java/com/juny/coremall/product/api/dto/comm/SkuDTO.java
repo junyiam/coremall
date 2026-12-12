@@ -9,6 +9,10 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.Map;
 
+/**
+ * Sku 请求侧对象
+ * Created by jun.Y on 2026/12/10
+ */
 public record SkuDTO(
         @NotBlank(message = "SKU名称不能为空")
         @Size(max = 128, message = "SKU名称不能超过128字符")
