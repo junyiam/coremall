@@ -8,5 +8,4 @@ import com.juny.coremall.product.infrastructure.persistence.po.ProductPO;
  *
  * Created by jun.Y on 2026/12/10
  */
-public interface ProductMapper extends BaseMapper<ProductPO> {
-}
+public interface ProductMapper extends BaseMapper<ProductPO> {}

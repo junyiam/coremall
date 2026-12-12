@@ -198,7 +198,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>com.juny.coremall.product.ProductServiceApplication</mainClass>
+                    <mainClass>com.juny.coremall.product.ProductProviderApplication</mainClass>
                 </configuration>
                 <executions>
                     <execution>

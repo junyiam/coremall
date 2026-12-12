@@ -46,8 +46,8 @@ public interface ProductPoConverter {
                 po.getBrandName(),
                 ProductStatus.valueOf(po.getStatus()),
                 skus,
-                po.getCreateAt(),
-                po.getUpdateAt());
+                po.getCreatedAt(),
+                po.getUpdatedAt());
     }
 
     default Sku toSKuDomain(SkuPO po) {

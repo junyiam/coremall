@@ -26,6 +26,6 @@ public class ProductPO {
     private Integer version;
     @TableLogic
     private Integer deleted;
-    private LocalDateTime createAt;
-    private LocalDateTime updateAt;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }

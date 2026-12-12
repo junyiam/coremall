@@ -10,5 +10,4 @@ import org.apache.ibatis.annotations.Mapper;
  * Created by jun.Y on 2026/12/10
  */
 @Mapper
-public interface SKuMapper extends BaseMapper<SkuPO> {
-}
+public interface SkuMapper extends BaseMapper<SkuPO> {}
