@@ -17,8 +17,8 @@ public record ApiResponse<T>(
         long timestamp
 ) {
     public static <T> ApiResponse<T> ok(T data) {
-        return new ApiResponse<>(CommErrorCode.SUCCESS.getCode(),
-                CommErrorCode.SUCCESS.getMessage(), data,
+        return new ApiResponse<>("000000",
+                "成功", data,
                 MDC.get("traceId"), System.currentTimeMillis());
     }
 
