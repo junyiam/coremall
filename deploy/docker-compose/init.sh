@@ -53,6 +53,12 @@ NACOS_MYSQL_PASSWORD=$(gen_password)
 NACOS_AUTH_TOKEN=$(openssl rand -base64 64 | tr -d '/+=' | head -c 64)
 NACOS_AUTH_IDENTITY_KEY=serverIdentity
 NACOS_AUTH_IDENTITY_VALUE=security
+NACOS_USERNAME=nacos
+NACOS_PASSWORD=nacos
+
+# ==================== Dubbo Admin ====================
+DUBBO_ADMIN_USER=root
+DUBBO_ADMIN_PASSWORD=root
 
 # ==================== Elasticsearch ====================
 ES_PASSWORD=$(gen_password)

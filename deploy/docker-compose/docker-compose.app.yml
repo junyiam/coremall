@@ -15,6 +15,8 @@ services:
       WORKER_ID: ${WORKER_ID:-5}
       NACOS_HOST: coremall-nacos
       NACOS_PORT: 8848
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
       MYSQL_HOST: coremall-mysql-product
       MYSQL_PORT: 3306
       MYSQL_DB: mall_product

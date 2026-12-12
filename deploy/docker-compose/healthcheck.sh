@@ -59,6 +59,14 @@ check "Kibana" \
   "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5601/api/status)" \
   "200"
 
+# Dubbo Admin（可选控制台，未启动时跳过）
+ADMIN_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:38080/ || true)
+if [ "$ADMIN_CODE" = "000" ]; then
+    echo "  [SKIP] Dubbo Admin — 未启动（docker compose -f docker-compose.admin.yml up -d）"
+else
+    check "Dubbo Admin" "$ADMIN_CODE" "200"
+fi
+
 echo ""
 echo "=========================================="
 echo " 结果: ${PASS} 通过, ${FAIL} 失败"

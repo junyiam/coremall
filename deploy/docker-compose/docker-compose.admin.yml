@@ -1,0 +1,39 @@
+name: coremall
+
+# 管理控制台类服务，按需启动，不与中间件栈耦合：
+#   docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
+
+networks:
+  coremall-net:
+    external: true
+    name: coremall-net
+
+services:
+  # ==================== Dubbo Admin（服务/接口治理控制台） ====================
+  # 镜像内置 Dubbo 3.2.5 + nacos-client 2.2.4，可读取 Dubbo 3.3 注册实例；
+  # digest 锁定，避免 latest 浮动带来不可预期的升级
+  dubbo-admin:
+    image: apache/dubbo-admin:latest@sha256:3a4b6dc2b0778d6fbeda3687fd84a215dfd99a51b54a688f10d65af25a5a2640
+    container_name: coremall-dubbo-admin
+    restart: unless-stopped
+    environment:
+      # Nacos 开启了认证，注册/配置/元数据三个中心的凭据通过 URL 参数传入
+      ADMIN_REGISTRY_ADDRESS: "nacos://coremall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_CONFIG_CENTER: "nacos://coremall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_METADATA_REPORT_ADDRESS: "nacos://coremall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      # 控制台登录账号（镜像默认 root/root）
+      ADMIN_ROOT_USER_NAME: ${DUBBO_ADMIN_USER:-root}
+      ADMIN_ROOT_USER_PASSWORD: ${DUBBO_ADMIN_PASSWORD:-root}
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      TZ: Asia/Shanghai
+    ports:
+      # 镜像 ExposedPorts 标注为 8080，但应用实际 server.port=38080
+      - "38080:38080"
+    networks:
+      - coremall-net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:38080/"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
