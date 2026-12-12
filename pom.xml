@@ -43,6 +43,7 @@
         <mybatis-plus.version>3.5.9</mybatis-plus.version>
         <rocketmq-spring.version>2.3.3</rocketmq-spring.version>
         <mapstruct.version>1.6.2</mapstruct.version>
+        <jjwt.version>0.12.6</jjwt.version>
         <!-- lombok 版本由 Spring Boot BOM 托管（当前 1.18.46），不在此重复声明 -->
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
     </properties>
@@ -76,6 +77,23 @@
                 <groupId>org.apache.dubbo</groupId>
                 <artifactId>dubbo-nacos-spring-boot-starter</artifactId>
                 <version>${dubbo.version}</version>
+            </dependency>
+
+            <!-- ========== JJWT：BFF 的 JWT 鉴权，BOM 统一管理 api/impl/jackson 三件套 ========== -->
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
             </dependency>
 
             <!-- ========== MyBatis-Plus：官方 BOM 仅管理 com.baomidou 自身构件，无第三方降级风险 ========== -->

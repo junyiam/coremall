@@ -1,0 +1,128 @@
+package com.juny.coremall.bff.admin.client;
+
+
+import com.juny.coremall.bff.admin.exception.BffErrorCode;
+import com.juny.coremall.bff.admin.security.CurrentUserResolver;
+import com.juny.coremall.comm.api.ErrorCode;
+import com.juny.coremall.comm.exception.BizException;
+import com.juny.coremall.comm.exception.SystemException;
+import com.juny.coremall.product.api.ProductApi;
+import com.juny.coremall.product.api.dto.request.*;
+import com.juny.coremall.product.api.dto.response.ProductDetailResponse;
+import com.juny.coremall.product.api.dto.response.ProductPageResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.dubbo.config.annotation.DubboReference;
+import org.apache.dubbo.rpc.RpcContext;
+import org.apache.dubbo.rpc.RpcException;
+import org.slf4j.MDC;
+import org.springframework.stereotype.Component;
+
+import java.util.function.Supplier;
+
+/**
+ *
+ * Created by jun.Y on 2026/12/12
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class ProductApiClient {
+
+    @DubboReference(version = "1.0.0", timeout = 3000, retries = 0,
+            cluster = "failfast", check = false)
+    private ProductApi productApi;
+
+    private final CurrentUserResolver currentUserResolver;
+
+    public ProductDetailResponse createProduct(CreateProductRequest request) {
+        return invokeWithContext("createProduct",
+                () -> productApi.createProduct(request));
+    }
+
+    public ProductDetailResponse updateProduct(UpdateProductRequest request) {
+        return invokeWithContext("updateProduct",
+                () -> productApi.updateProduct(request));
+    }
+
+    public void deleteProduct(DeleteProductRequest request) {
+        invokeWithContext("deleteProduct", () -> {
+            productApi.deleteProduct(request);
+            return null;
+        });
+    }
+
+    public ProductDetailResponse getProduct(GetProductRequest request) {
+        return invokeWithContext("getProduct",
+                () -> productApi.getProduct(request));
+    }
+
+    public ProductPageResponse listProducts(ListProductRequest request) {
+        return invokeWithContext("listProducts",
+                () -> productApi.listProducts(request));
+    }
+
+    private <T> T invokeWithContext(String operation, Supplier<T> supplier) {
+        try {
+            RpcContext.getClientAttachment()
+                    .setAttachment("operator.id", String.valueOf(currentUserResolver.getUserId()))
+                    .setAttachment("operator.name", currentUserResolver.getUserName());
+            return supplier.get();
+        } catch (RpcException e) {
+            log.error("product-service {} failed, traceId={}", operation,
+                    MDC.get("traceId"), e);
+
+            // Dubbo 3.x: 消费端从 ServerContext 读取 Provider 回传的 attachment
+            String remoteCode = RpcContext.getServerContext().getAttachment("error.code");
+            String remoteCategory = RpcContext.getServerContext().getAttachment("error.category");
+
+            if (remoteCode != null) {
+                // 透传下游业务错误码, 由全局异常处理器映射
+                throw new BizException(new RemoteErrorCode(remoteCode,
+                        e.getMessage() == null ? "下游业务处理失败" : e.getMessage()));
+            }
+
+            if (e.isTimeout()) {
+                throw new SystemException(BffErrorCode.RPC_TIMEOUT, e);
+            }
+            throw new SystemException(BffErrorCode.RPC_UNAVAILABLE, e);
+        } catch (BizException | SystemException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("product-service {} unexpected error", operation, e);
+            throw new SystemException(BffErrorCode.DOWNSTREAM_BIZ_ERROR);
+        } finally {
+            RpcContext.removeClientAttachment();
+        }
+    }
+
+    /**
+     * 将下游的 String 错误码包装为 ErrorCode，供 BizException 使用
+     */
+    private record RemoteErrorCode(String code, String message) implements ErrorCode {
+        @Override
+        public String getCode() {
+            return code;
+        }
+
+        @Override
+        public String getMessage() {
+            return message;
+        }
+
+        @Override
+        public int getHttpStatus() {
+            return 400;
+        }
+
+        @Override
+        public LogLevel getLogLevel() {
+            return LogLevel.WARN;
+        }
+
+        @Override
+        public boolean isRetryable() {
+            return false;
+        }
+    }
+}

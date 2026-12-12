@@ -270,7 +270,8 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 
 | 端口 | 服务 | 备注 |
 |---|---|---|
-| 8082 | product-provider HTTP / actuator | BFF 规划同端口，本地勿同时启动 |
+| 8082 | product-provider HTTP / actuator | Dubbo 服务提供方 |
+| 8083 | coremall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，可用 `SERVER_PORT` 覆盖 |
 | 50052 | Dubbo Triple | RPC 服务端口 |
 | 22223 | Dubbo QoS | 运维命令端口，dev 关闭 |
 | 3306 | MySQL 商品库 | |

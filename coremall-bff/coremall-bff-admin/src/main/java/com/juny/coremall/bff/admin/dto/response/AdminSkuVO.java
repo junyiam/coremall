@@ -14,5 +14,4 @@ public record AdminSkuVO(
         BigDecimal price,
         Map<String, String> attributes,
         String status
-) {
-}
+) {}

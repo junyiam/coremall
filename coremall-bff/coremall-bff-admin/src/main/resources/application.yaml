@@ -1,6 +1,46 @@
 server:
-  port: 8082
+  # 与 product-provider(8082) 区分，便于本地同时启动；可用 SERVER_PORT 覆盖
+  port: ${SERVER_PORT:8083}
+  shutdown: graceful
 
 spring:
   application:
     name: coremall-bff-admin
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+  # ==================== Redis（双层权限缓存，密码经环境变量注入） ====================
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+
+# ==================== Dubbo Consumer ====================
+dubbo:
+  application:
+    name: ${spring.application.name}
+  registry:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+    register-mode: instance
+    # Nacos 开启认证，注册/配置中心都需要凭据，否则 403
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  config-center:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  consumer:
+    # 启动时不校验 provider 是否在线，provider 未启动也能拉起 BFF
+    check: false
+    timeout: 3000
+    retries: 0
+    cluster: failfast
+
+# ==================== 可观测性 ====================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

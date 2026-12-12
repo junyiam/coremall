@@ -39,7 +39,7 @@ CLAUDE.md
 *.log
 
 ### docs ###
-docs
+docs/
 
 ### local env & secrets ###
 .env

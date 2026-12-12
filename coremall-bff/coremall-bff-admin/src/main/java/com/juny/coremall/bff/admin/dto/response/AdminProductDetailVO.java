@@ -16,7 +16,6 @@ public record AdminProductDetailVO(
         String brandName,
         String status,
         List<AdminSkuVO> skus,
-        LocalDateTime createAt,
-        LocalDateTime updateAt
-) {
-}
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt
+) {}
