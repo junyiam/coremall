@@ -1,0 +1,44 @@
+name: coremall
+
+networks:
+  coremall-net:
+    external: true
+    name: coremall-net
+
+services:
+  coremall-product-provider:
+    image: coremall/coremall-product-provider:${APP_VERSION:-latest}
+    container_name: coremall-product-provider
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      WORKER_ID: ${WORKER_ID:-5}
+      NACOS_HOST: coremall-nacos
+      NACOS_PORT: 8848
+      MYSQL_HOST: coremall-mysql-product
+      MYSQL_PORT: 3306
+      MYSQL_DB: mall_product
+      MYSQL_USER: coremall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      REDIS_HOST: coremall-redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      ROCKETMQ_NAMESRV: coremall-rocketmq-namesrv:9876
+      ES_URIS: http://coremall-elasticsearch:9200
+      ES_USERNAME: elastic
+      ES_PASSWORD: ${ES_PASSWORD}
+      DB_POOL_MAX: 30
+      DB_POOL_MIN: 10
+      TRACING_SAMPLE: 0.1
+      JAVA_OPTS: "-Xms512m -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "8082:8082"
+      - "50052:50052"
+    networks:
+      - coremall-net
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s

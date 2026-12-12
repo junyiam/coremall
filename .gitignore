@@ -37,3 +37,12 @@ CLAUDE.md
 
 ### log ###
 *.log
+
+### docs ###
+docs
+
+### local env & secrets ###
+.env
+.env.*
+!.env.example
+deploy/docker-compose/secrets/
