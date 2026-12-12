@@ -3,21 +3,22 @@ FROM maven:3.9.9-eclipse-temurin-21 AS builder
 
 WORKDIR /build
 
-# 先复制 POM 文件，利用 Docker 层缓存加速依赖下载
-COPY pom.xml .
-COPY product-api/pom.xml product-api/
-COPY mall-comm/pom.xml mall-comm/
-COPY coremall-product-provider/pom.xml coremall-product-provider/
+# 先复制各级 POM 文件，利用 Docker 层缓存加速依赖下载
+COPY pom.xml ./
+COPY coremall-comm/pom.xml coremall-comm/
+COPY coremall-product/pom.xml coremall-product/
+COPY coremall-product/coremall-product-api/pom.xml coremall-product/coremall-product-api/
+COPY coremall-product/coremall-product-provider/pom.xml coremall-product/coremall-product-provider/
 
 # 预下载依赖（如果 pom 未变，这一层会被缓存）
-RUN mvn -B -pl coremall-product-provider -am dependency:go-offline -DskipTests || true
+RUN mvn -B -pl coremall-product/coremall-product-provider -am dependency:go-offline -DskipTests || true
 
 # 复制源码并构建
-COPY product-api/src product-api/src
-COPY mall-comm/src mall-comm/src
-COPY coremall-product-provider/src coremall-product-provider/src
+COPY coremall-comm/src coremall-comm/src
+COPY coremall-product/coremall-product-api/src coremall-product/coremall-product-api/src
+COPY coremall-product/coremall-product-provider/src coremall-product/coremall-product-provider/src
 
-RUN mvn -B -pl coremall-product-provider -am clean package -DskipTests
+RUN mvn -B -pl coremall-product/coremall-product-provider -am clean package -DskipTests
 
 # ==================== 运行阶段 ====================
 FROM eclipse-temurin:21-jre-jammy
@@ -35,7 +36,7 @@ RUN groupadd -r coremall && useradd -r -g coremall -s /sbin/nologin coremall
 WORKDIR /app
 
 # 从构建阶段复制 jar
-COPY --from=builder /build/coremall-product-provider/target/*.jar /app/app.jar
+COPY --from=builder /build/coremall-product/coremall-product-provider/target/*.jar /app/app.jar
 
 # 调整文件权限
 RUN chown -R coremall:coremall /app
