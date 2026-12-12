@@ -1,257 +1,293 @@
-以下是 `coremall-product-provider` 从零到可运行的全流程执行顺序，覆盖构建、中间件启动、数据库初始化、应用部署和验证五个阶段。每一步都标注了执行目录和预期结果，便于按顺序操作。
+# coremall
+
+电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）的 Dubbo 服务化实现，包含公共基础库、商品服务与管理端 BFF 三个部分。
 
 ---
 
-## 阶段一：构建应用镜像
+## 一、技术栈
 
-### 1.1 构建 `product-api` 并安装到本地仓库
+### 1.1 基础框架
 
-`coremall-product-provider` 依赖 `product-api` 契约包，必须先构建它。
-
-```bash
-cd product-api
-mvn clean install -DskipTests
-```
-
-预期：`product-api-1.0.0-SNAPSHOT.jar` 安装到 `~/.m2/repository`。
-
-### 1.2 构建 `mall-comm` 并安装到本地仓库
-
-`coremall-product-provider` 依赖 `mall-comm` 的 `ErrorCode`、`BizException`、`SystemException`、`ApiResponse` 等公共类。
-
-```bash
-cd mall-comm
-mvn clean install -DskipTests
-```
-
-### 1.3 构建 `coremall-product-provider`
-
-```bash
-cd coremall-product-provider
-mvn clean package
-```
-
-预期：`target/coremall-product-provider-1.0.0-SNAPSHOT.jar` 生成。
-
-### 1.4 构建 Docker 镜像
-
-```bash
-cd coremall-product-provider
-docker build -t coremall/coremall-product-provider:1.0.0 .
-docker tag coremall/coremall-product-provider:1.0.0 \
-           coremall/coremall-product-provider:latest
-```
-
-`Dockerfile` 应在项目根目录，内容基于 `eclipse-temurin:21-jre` 或 `openjdk:21-jdk-slim`，`COPY target/*.jar /app/app.jar`，`ENTRYPOINT ["java","-jar","/app/app.jar"]`。
-
----
-
-## 阶段二：启动中间件
-
-### 2.1 准备环境变量文件
-
-```bash
-cd deploy/docker-compose
-cp .env.example .env
-```
-
-编辑 `.env`，填入真实密码。关键变量：`MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`REDIS_PASSWORD`、`NACOS_MYSQL_ROOT_PASSWORD`、`NACOS_MYSQL_PASSWORD`、`NACOS_AUTH_TOKEN`、`ES_PASSWORD`、`KIBANA_SYSTEM_PASSWORD`。
-
-### 2.2 准备初始化 SQL
-
-`init-sql/01-schema.sql` 已包含商品库建表语句。`nacos-init-sql/` 下需要两个文件：
-
-```bash
-# 从 Nacos 镜像提取官方建表脚本
-cid=$(docker create nacos/nacos-server:v2.4.3)
-docker cp "$cid":/home/nacos/conf/mysql-schema.sql \
-  ./nacos-init-sql/01-nacos-schema.sql
-docker rm "$cid"
-
-# 手动创建管理员初始化脚本
-cat > ./nacos-init-sql/02-init-admin-user.sql <<'EOF'
-USE `nacos_config`;
-INSERT INTO `users` (`username`, `password`, `enabled`)
-VALUES ('nacos', '$2a$10$EuWPZHzz32dJN7jexM34MOeYirDdFAZm2kuWj7VEOJhhZkDrxfvUu', TRUE);
-INSERT INTO `roles` (`username`, `role`)
-VALUES ('nacos', 'ROLE_ADMIN');
-EOF
-```
-
-### 2.3 启动中间件
-
-```bash
-docker compose -f docker-compose.middleware.yml up -d
-```
-
-### 2.4 等待所有健康检查通过
-
-```bash
-docker compose -f docker-compose.middleware.yml ps
-```
-
-预期所有服务状态为 `healthy`。`nacos-server` 依赖 `nacos-mysql` 健康后才启动，`rocketmq-broker` 依赖 `rocketmq-namesrv` 健康后才启动，`kibana` 依赖 `elasticsearch` 健康后才启动。首次启动 MySQL 初始化可能需要 1~2 分钟。
-
-### 2.5 验证中间件
-
-```bash
-# Nacos 控制台
-curl -u nacos:nacos http://localhost:8848/nacos/actuator/health
-
-# Elasticsearch
-curl -u elastic:${ES_PASSWORD} http://localhost:9200/_cluster/health
-
-# RocketMQ Dashboard
-curl -I http://localhost:9999
-
-# MySQL 商品库表
-docker exec -it coremall-mysql-product \
-  mysql -uroot -p${MYSQL_ROOT_PASSWORD} -e "USE mall_product; SHOW TABLES;"
-```
-
-预期：Nacos 返回 `{"status":"UP"}`，ES 返回 `green` 或 `yellow`，MySQL 显示五张表（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit`）。
-
----
-
-## 阶段三：配置 Nacos
-
-### 3.1 登录 Nacos 控制台
-
-浏览器打开 `http://localhost:8848/nacos`，用 `nacos` / `nacos` 登录。**首次登录后立即修改密码**，生产环境不能保留默认凭据。
-
-### 3.2 创建命名空间
-
-在「命名空间」页面创建 `prod` 命名空间，记下命名空间 ID（如 `a1b2c3d4-...`）。
-
-### 3.3 创建应用配置
-
-在 `prod` 命名空间下，创建 Data ID 为 `coremall-product-provider-prod.yaml` 的配置，Group 为 `DEFAULT_GROUP`，内容为之前确定的 Nacos 配置：
-
-```yaml
-spring:
-  datasource:
-    hikari:
-      maximum-pool-size: 50
-      minimum-idle: 15
-
-coremall:
-  cache:
-    product-ttl-minutes: 30
-    category-ttl-minutes: 10
-    brand-ttl-minutes: 30
-
-rocketmq:
-  producer:
-    send-message-timeout: 3000
-    retry-times-when-send-failed: 2
-
-management:
-  tracing:
-    sampling:
-      probability: 0.05
-
-logging:
-  level:
-    com.juny.egomall.product: INFO
-```
-
-### 3.4 在应用中启用 Nacos Config
-
-`coremall-product-provider` 的 `pom.xml` 需要引入 `spring-cloud-starter-alibaba-nacos-config`，`application.yaml` 中需要配置 `spring.config.import` 或 `spring.cloud.nacos.config` 相关参数。如果当前项目只用了 Nacos 作为 Dubbo 注册中心、没有引入 Nacos Config，这一步可以跳过——Nacos 仅承担注册中心职责，所有配置都在 `application.yaml` 和环境变量中。
-
----
-
-## 阶段四：启动应用
-
-### 4.1 确认应用与中间件在同一网络
-
-`docker-compose.app.yml` 中已声明 `networks: coremall-net: external: true`。`docker-compose.middleware.yml` 创建了 `coremall-net`，应用容器加入该网络后，可以通过容器名访问中间件。
-
-### 4.2 启动应用容器
-
-```bash
-cd deploy/docker-compose
-docker compose -f docker-compose.app.yml up -d
-```
-
-### 4.3 查看启动日志
-
-```bash
-docker logs -f coremall-product-provider
-```
-
-关键日志检查点：
-
-- `The following 1 profile is active: "prod"` —— Profile 正确激活
-- `Nacos registry, ... register ... success` —— Dubbo 注册到 Nacos 成功
-- `Started ProductServiceApplication in X seconds` —— 应用启动完成
-- `Tomcat started on port 8082` —— HTTP 端口就绪
-
-### 4.4 验证 Dubbo 注册
-
-打开 Nacos 控制台「服务管理 → 服务列表」，在 `prod` 命名空间下应看到 `coremall-product-provider` 服务，实例数为 1（或你启动的副本数）。
-
-### 4.5 验证健康检查
-
-```bash
-curl http://localhost:8082/actuator/health
-```
-
-预期返回 `{"status":"UP"}`。
-
----
-
-## 阶段五：端到端验证
-
-### 5.1 通过 Dubbo 调用验证（可选）
-
-如果 `bff-admin` 已启动，调用其商品创建接口：
-
-```bash
-curl -X POST http://localhost:8083/api/admin/product/create \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <JWT>" \
-  -d '{
-    "productName": "iPhone 15 Pro",
-    "categoryId": 111,
-    "brandId": 1,
-    "skus": [
-      {"skuName": "iPhone 15 Pro 黑色 256G", "price": 8999.00, "attributes": {"颜色":"黑色","存储":"256G"}}
-    ]
-  }'
-```
-
-预期返回 `code=000000` 和商品详情。数据库 `t_product` 和 `t_sku` 应有对应记录。
-
-### 5.2 验证缓存
-
-```bash
-docker exec -it coremall-redis redis-cli -a ${REDIS_PASSWORD} KEYS "product:*"
-```
-
-预期看到 `product:detail:{productId}` 的缓存键（首次查询后才会写入）。
-
-### 5.3 验证消息发送
-
-在 RocketMQ Dashboard（`http://localhost:9999`）的「消息查询」页面，按 Topic `product-created-topic` 查询，应能看到商品创建事件。
-
----
-
-## 完整执行顺序速查表
-
-| 阶段 | 步骤 | 命令/操作 | 预期结果 |
+| 分类 | 技术 | 版本 | 说明 |
 |---|---|---|---|
-| 一 | 构建 `product-api` | `mvn clean install -DskipTests` | 契约包安装到本地仓库 |
-| 一 | 构建 `mall-comm` | `mvn clean install -DskipTests` | 公共模块安装到本地仓库 |
-| 一 | 构建 `coremall-product-provider` | `mvn clean package` | fat jar 生成 |
-| 一 | 构建 Docker 镜像 | `docker build -t ...` | 镜像就绪 |
-| 二 | 准备 `.env` 和初始化 SQL | `cp .env.example .env` + 提取 Nacos schema | 初始化文件就位 |
-| 二 | 启动中间件 | `docker compose -f docker-compose.middleware.yml up -d` | 所有服务 `healthy` |
-| 二 | 验证中间件 | `curl` + `docker exec` | Nacos/ES/MySQL 可访问 |
-| 三 | 登录 Nacos，修改密码，创建命名空间和配置 | 浏览器操作 | 配置就位 |
-| 四 | 启动应用 | `docker compose -f docker-compose.app.yml up -d` | 应用容器运行 |
-| 四 | 检查日志和注册状态 | `docker logs` + Nacos 控制台 | Dubbo 注册成功 |
-| 四 | 健康检查 | `curl /actuator/health` | `{"status":"UP"}` |
-| 五 | 端到端调用 | `curl` BFF 接口 | 商品创建成功，DB/Redis/MQ 有数据 |
+| 语言 | Java | 21（强制） | 低版本 JDK 无法通过编译 |
+| 构建 | Maven Wrapper | 3.10.0 | 无需本机安装 Maven |
+| 应用框架 | Spring Boot | 3.5.16 | 根 pom 统一继承 parent |
+| RPC | Apache Dubbo | 3.3.7 | Triple 协议（`tri`），应用级注册 |
+| 注册/配置中心 | Nacos Server | 2.4.3 | 同时承担注册中心、配置中心、元数据中心，开启认证 |
+| 持久层 | MyBatis-Plus | 3.5.9 | 逻辑删除、乐观锁、审计字段自动填充 |
+| 数据库 | MySQL | 8.0.36 | `caching_sha2_password` 认证 |
+| 缓存 | Redis | 7.2 | Lettuce 客户端 + Spring Cache |
+| 消息队列 | RocketMQ | 5.3.2（服务端）/ rocketmq-spring 2.3.3 | 商品事件发布/消费 |
+| 搜索 | Elasticsearch + Kibana | 8.13.4 | 预留商品检索能力 |
+| 对象映射 | MapStruct + Lombok | 1.6.2 / 1.18.x | 编译期生成转换器，lombok-mapstruct-binding 桥接 |
+| 校验 | Jakarta Bean Validation | Boot 托管 | `@Valid` 请求校验 |
+| 可观测 | Actuator + Micrometer | Boot 托管 | health/metrics/prometheus 端点、链路追踪采样 |
+| ID 生成 | 自研雪花算法 | — | 41 位时间戳 + 10 位 workerId + 12 位序列 |
 
-这套顺序的核心原则是：**先构建依赖包，再启动中间件，再配置注册中心，最后启动应用**。任何一步失败都不要继续下一步——中间件未就绪时启动应用，Dubbo 注册会失败；Nacos 未配置时启动应用，配置拉取会报错。
+### 1.2 运维与部署
+
+| 分类 | 技术 | 说明 |
+|---|---|---|
+| 容器 | Docker（多阶段构建） | 构建层 Maven、运行层 `eclipse-temurin:21-jre`，非 root 运行 |
+| 编排 | Docker Compose v2 | 中间件栈、应用栈、管理控制台三套独立编排 |
+| 编排 | Kubernetes + Kustomize | base + dev/prod overlays，滚动更新、就绪/存活探针 |
+| 服务治理控制台 | Dubbo Admin 0.6.0 | 动态查看 Dubbo 接口定义、提供者实例、路由规则 |
+| MQ 控制台 | RocketMQ Dashboard | Topic/消费组监控 |
+
+---
+
+## 二、项目架构
+
+### 2.1 模块划分
+
+```
+coremall/                          聚合根 pom，统一依赖版本管理
+├── coremall-comm/                 公共基础库（无业务逻辑）
+│   ├── api/                       ApiResponse 统一信封、ErrorCode 接口、
+│   │                              CommonErrorCode、ErrorCategory 错误分类
+│   └── exception/                 BizException（业务异常）、SystemException（系统异常）
+├── coremall-product/              商品域父工程
+│   ├── coremall-product-api/      Dubbo 契约包：ProductApi 接口、请求/响应 DTO、
+│   │                              ProductErrorCode，仅依赖 dubbo + lombok，可被消费方引用
+│   └── coremall-product-provider/ 商品服务实现（DDD 分层，可独立启动的 Spring Boot 应用）
+└── coremall-bff/
+    └── coremall-bff-admin/        管理端 BFF（开发中）：面向前端的 HTTP 接口，
+                                   后续通过 Dubbo 调用商品域服务
+```
+
+依赖方向单向收敛：`bff-admin → product-api ← product-provider`，`comm` 被各模块共同依赖；provider 不允许反向依赖 bff。
+
+### 2.2 Provider 的 DDD 分层
+
+包根：`com.juny.coremall.product`
+
+```
+ProductProviderApplication          启动类（@EnableDubbo + @MapperScan）
+├── application/                    应用层：编排用例，不写业务规则
+│   ├── facade/                     Dubbo 入口，ProductApiFacade 实现 ProductApi
+│   ├── service/                    四个用例服务：ProductCreate/Update/Delete/Query AppService
+│   ├── command/                    入参命令对象（Create/Update/ListProductCommand）
+│   ├── assembler/                  MapStruct：API Request → Command
+│   ├── port/                       出站端口接口（品牌、分类、事件发布）
+│   └── event/                      应用事件
+├── domain/                         领域层：纯 Java，不依赖任何框架
+│   ├── model/aggregate/            聚合根（Product）
+│   ├── model/valueobject/          值对象
+│   ├── model/enums/                领域枚举（如商品状态机）
+│   ├── repository/                 仓储接口（由基础设施层实现）
+│   ├── event/                      领域事件
+│   └── exception/                  领域异常
+└── infrastructure/                 基础设施层：技术细节实现
+    ├── persistence/                MyBatis-Plus：mapper / po / converter / 仓储实现
+    ├── cache/                      Redis 缓存仓储实现
+    ├── mq/                         RocketMQ 生产者与消息监听器
+    ├── local/                      品牌/分类端口的本地适配实现
+    ├── rpc/                        外部 RPC 适配（预留）
+    ├── config/                     Jackson、MyBatis-Plus、ID 生成器等配置
+    ├── id/                         雪花算法实现
+    └── web/                        统一异常处理器（领域异常 → ApiResponse 信封）
+```
+
+分层依赖规则：`application → domain ← infrastructure`，领域层不感知 Spring/MyBatis；对象转换单向流动 **Request → Command → 领域对象/PO → 响应 VO**。
+
+### 2.3 运行时调用链
+
+```
+管理端前端
+   │ HTTP
+   ▼
+coremall-bff-admin (8082，开发中)
+   │ Dubbo Triple（Nacos 服务发现，接口版本 1.0.0）
+   ▼
+ProductApiFacade ──► AppService（用例编排）
+   │                    │
+   │                    ├─► Product 聚合根（领域规则/状态机）
+   │                    │
+   │                    └─► 出站端口
+   │                          ├─► MySQL（MyBatis-Plus 仓储）
+   │                          ├─► Redis（缓存）
+   │                          └─► RocketMQ（商品事件）
+   ▼
+统一响应信封 ApiResponse（code/message/data/traceId）
+```
+
+### 2.4 统一约定
+
+- **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
+- **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler` 统一捕获转换，Controller/Facade 不写 try/catch。
+- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；表结构以 `deploy/docker-compose/init-sql/01-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表）。
+
+---
+
+## 三、本地构建与运行
+
+### 3.1 环境要求
+
+- JDK 21（`JAVA_HOME` 指向 21；本机默认 Java 17 会导致 surefire 报 `UnsupportedClassVersionError`）
+- Docker + Docker Compose v2（用于中间件）
+- 可选：IDE 安装 Lombok 插件
+
+### 3.2 编译与测试
+
+```bash
+# 全量编译 + 测试（7 个 reactor 模块）
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw verify
+
+# 只构建商品服务及其上游依赖
+./mvnw -pl coremall-product/coremall-product-provider -am clean package
+```
+
+### 3.3 启动中间件
+
+```bash
+cd deploy/docker-compose
+
+# 首次：生成 .env.dev、secrets、Nacos 建表脚本、broker.conf 与 Docker 网络
+./init.sh dev
+
+# 启动 9 个中间件容器（含 rocketmq-init / elasticsearch-setup 两个一次性初始化任务）
+docker compose --env-file .env.dev -f docker-compose.middleware.yml up -d
+
+# 健康检查，预期 7 通过 0 失败
+./healthcheck.sh dev
+```
+
+中间件清单：MySQL（商品库）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。
+
+### 3.4 启动商品服务
+
+dev 为默认 profile（`SPRING_PROFILES_ACTIVE=dev`），连接本机映射端口的中间件，密码经环境变量注入：
+
+```bash
+cd coremall-product/coremall-product-provider
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+MYSQL_PASSWORD=<.env.dev 中的 MYSQL_PASSWORD> \
+REDIS_PASSWORD=<.env.dev 中的 REDIS_PASSWORD> \
+../../mvnw spring-boot:run
+```
+
+启动成功标志：日志出现 `Started ProductProviderApplication`，`curl http://localhost:8082/actuator/health` 返回 `{"status":"UP"}`，服务自动注册到 Nacos。
+
+### 3.5 管理控制台
+
+| 控制台 | 地址 | 默认账号 | 启动方式 |
+|---|---|---|---|
+| Nacos | http://localhost:8848/nacos | nacos / nacos | 随中间件栈启动 |
+| RocketMQ Dashboard | http://localhost:9999 | 无需登录 | 随中间件栈启动 |
+| Kibana | http://localhost:5601 | 内置账号体系 | 随中间件栈启动 |
+| Dubbo Admin | http://localhost:38080 | root / root | 见下，按需启动 |
+
+```bash
+# Dubbo Admin：查看注册的 Dubbo 应用、接口方法签名、提供者实例与路由规则
+cd deploy/docker-compose
+docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
+```
+
+### 3.6 主要环境变量
+
+完整变量见 `deploy/docker-compose/.env.example`（本地 `.env.*` 已被 `.gitignore` 忽略，不入库）：
+
+| 变量 | 用途 | 默认值 |
+|---|---|---|
+| `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 商品数据源 | localhost:3306 / mall_product / coremall_rw |
+| `REDIS_HOST/PORT/PASSWORD` | 缓存连接 | localhost:6379 |
+| `NACOS_HOST/PORT/USERNAME/PASSWORD` | Dubbo 注册/配置中心及认证 | localhost:8848 / nacos / nacos |
+| `ROCKETMQ_NAMESRV` | NameServer 地址 | localhost:9876 |
+| `ES_URIS/USERNAME/PASSWORD` | Elasticsearch | localhost:9200 / elastic |
+| `WORKER_ID` | 雪花算法 worker 编号（0–1023） | 0 |
+| `TRACING_SAMPLE` | 链路采样率 | dev=1.0，prod=0.1 |
+
+---
+
+## 四、容器化部署
+
+### 4.1 构建应用镜像
+
+仓库根目录提供多阶段 `Dockerfile`（构建上下文必须是仓库根目录）：
+
+```bash
+docker build -t coremall/coremall-product-provider:1.0.0 .
+```
+
+- 构建层 `maven:3.9.9-eclipse-temurin-21` 内完成 reactor 构建，运行层 `eclipse-temurin:21-jre-jammy` 只含 jar
+- 非 root 用户运行，内置 `HEALTHCHECK` 探测 `/actuator/health`，暴露 8082（HTTP）、50052（Triple）、22223（QoS）
+
+### 4.2 Docker Compose 部署应用
+
+中间件全部 healthy 后：
+
+```bash
+cd deploy/docker-compose
+docker compose --env-file .env.dev -f docker-compose.app.yml up -d
+```
+
+`docker-compose.app.yml` 复用外部网络 `coremall-net`，通过容器名访问中间件（如 `coremall-mysql-product`、`coremall-nacos`），镜像标签由 `APP_VERSION` 控制。
+
+三套编排职责分离：
+
+| 文件 | 内容 | 生命周期 |
+|---|---|---|
+| `docker-compose.middleware.yml` | 9 个中间件 + 2 个一次性初始化任务 | 长期运行 |
+| `docker-compose.app.yml` | 商品服务应用容器 | 随应用发布重建 |
+| `docker-compose.admin.yml` | Dubbo Admin 治理控制台 | 按需启停 |
+
+### 4.3 初始化机制（首次启动自动完成）
+
+- `rocketmq-init`：以 root 修复 RocketMQ 命名卷属主为 UID 3000（镜像内运行用户），NameServer/Broker 等待其成功退出后启动
+- `elasticsearch-setup`：ES 健康后重置内置 `kibana_system` 用户密码，Kibana 等待其成功退出后启动
+- MySQL 首次启动自动执行 `init-sql/`、`nacos-init-sql/` 下的建表脚本
+
+### 4.4 Kubernetes 部署
+
+清单位于 `deploy/kubernetes/`，采用 Kustomize 管理环境差异：
+
+```
+base/                  无环境倾向的公共清单
+├── deployment.yaml    2 副本滚动更新（maxSurge=1/maxUnavailable=0），
+│                      liveness/readiness 探针，preStop 优雅停机
+├── service.yaml       ClusterIP 暴露 8082/50052
+├── configmap.yaml     非敏感配置
+└── kustomization.yaml
+overlays/
+├── dev/               开发环境补丁
+└── prod/              生产环境补丁（patch-env.yaml 覆盖变量）
+```
+
+```bash
+# 渲染清单检查
+kubectl kustomize deploy/kubernetes/overlays/prod
+
+# 部署
+kubectl apply -k deploy/kubernetes/overlays/prod
+```
+
+敏感信息通过 `Secret` 注入（模板见 `secrets.example.yaml`，占位值 `changeme`，正式值禁止入库）；`WORKER_ID` 由 Pod 注解 `coremall.io/worker-id` 下发，保证多副本雪花 ID 不冲突。
+
+---
+
+## 五、端口清单
+
+| 端口 | 服务 | 备注 |
+|---|---|---|
+| 8082 | product-provider HTTP / actuator | BFF 规划同端口，本地勿同时启动 |
+| 50052 | Dubbo Triple | RPC 服务端口 |
+| 22223 | Dubbo QoS | 运维命令端口，dev 关闭 |
+| 3306 | MySQL 商品库 | |
+| 6379 | Redis | |
+| 8848 / 9848 / 9849 | Nacos HTTP / gRPC 主 / gRPC 备 | |
+| 9876 | RocketMQ NameServer | |
+| 10909 / 10911 / 10912 | RocketMQ Broker | VIP / 主 / HA |
+| 9999 | RocketMQ Dashboard | 容器内 8080 映射 |
+| 9200 | Elasticsearch | |
+| 5601 | Kibana | |
+| 38080 | Dubbo Admin | 容器内应用端口同为 38080 |
+
+---
+
+## 六、补充说明
+
+- **Profile 差异**：`dev` 连接 localhost 中间件、全量采样、SQL 日志输出、Dubbo 自动注册；`prod` 面向容器内服务名、采样率 0.1、开启优雅上下线。
+- **Nacos 认证**：中间件 Nacos 默认开启鉴权，Dubbo 客户端与 Dubbo Admin 均需配置 `NACOS_USERNAME/PASSWORD`，否则注册与配置拉取返回 403。
+- **Dubbo Admin 局限**：0.6.0 的订阅者查询接口未携带 Nacos token，鉴权开启时该视图 403（仅影响消费者连接信息，服务列表与接口定义不受影响）。
+- **RocketMQ brokerIP**：dev 的 `broker.conf` 使用 `brokerIP1=localhost` 适配宿主机 IDE 调试；prod 使用容器名，配置路径由 env 文件的 `ROCKETMQ_BROKER_CONF` 切换。
