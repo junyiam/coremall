@@ -1,6 +1,6 @@
 # coremall
 
-电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）的 Dubbo 服务化实现，包含公共基础库、商品服务与管理端 BFF 三个部分。
+电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）的 Dubbo 服务化实现与后台管理员认证服务，包含公共基础库、商品服务、管理端 BFF 与认证服务四个部分。
 
 ---
 
@@ -16,12 +16,14 @@
 | RPC | Apache Dubbo | 3.3.7 | Triple 协议（`tri`），应用级注册 |
 | 注册/配置中心 | Nacos Server | 2.4.3 | 同时承担注册中心、配置中心、元数据中心，开启认证 |
 | 持久层 | MyBatis-Plus | 3.5.9 | 逻辑删除、乐观锁、审计字段自动填充 |
-| 数据库 | MySQL | 8.0.36 | `caching_sha2_password` 认证 |
+| 数据库 | MySQL | 8.0.36 | `caching_sha2_password` 认证，同实例承载 `mall_product`、`mall_user` 两个库 |
 | 缓存 | Redis | 7.2 | Lettuce 客户端 + Spring Cache |
 | 消息队列 | RocketMQ | 5.3.2（服务端）/ rocketmq-spring 2.3.3 | 商品事件发布/消费 |
 | 搜索 | Elasticsearch + Kibana | 8.13.4 | 预留商品检索能力 |
 | 对象映射 | MapStruct + Lombok | 1.6.2 / 1.18.x | 编译期生成转换器，lombok-mapstruct-binding 桥接 |
 | 校验 | Jakarta Bean Validation | Boot 托管 | `@Valid` 请求校验 |
+| 密码安全 | Spring Security Crypto | Boot 托管 | BCrypt（strength 12）密码哈希 |
+| 认证令牌 | JJWT | 0.12.6 | HS256 JWT 签发与解析，权限点写入 claims |
 | 可观测 | Actuator + Micrometer | Boot 托管 | health/metrics/prometheus 端点、链路追踪采样 |
 | ID 生成 | 自研雪花算法 | — | 41 位时间戳 + 10 位 workerId + 12 位序列 |
 
@@ -51,12 +53,14 @@ coremall/                          聚合根 pom，统一依赖版本管理
 │   ├── coremall-product-api/      Dubbo 契约包：ProductApi 接口、请求/响应 DTO、
 │   │                              ProductErrorCode，仅依赖 dubbo + lombok，可被消费方引用
 │   └── coremall-product-provider/ 商品服务实现（DDD 分层，可独立启动的 Spring Boot 应用）
-└── coremall-bff/
-    └── coremall-bff-admin/        管理端 BFF（开发中）：面向前端的 HTTP 接口，
-                                   后续通过 Dubbo 调用商品域服务
+├── coremall-bff/
+│   └── coremall-bff-admin/        管理端 BFF（开发中）：面向前端的 HTTP 接口，
+│                                  后续通过 Dubbo 调用商品域服务
+└── coremall-auth/                认证服务（可独立启动的 Spring Boot 应用，端口 8084）：
+                                   管理员登录、BCrypt 凭据校验、JWT 签发、登录失败锁定与登录审计
 ```
 
-依赖方向单向收敛：`bff-admin → product-api ← product-provider`，`comm` 被各模块共同依赖；provider 不允许反向依赖 bff。
+依赖方向单向收敛：`bff-admin → product-api ← product-provider`，`comm` 被各模块共同依赖（`coremall-auth` 同样只依赖 `comm`）；provider 不允许反向依赖 bff。
 
 ### 2.2 Provider 的 DDD 分层
 
@@ -115,8 +119,8 @@ ProductApiFacade ──► AppService（用例编排）
 ### 2.4 统一约定
 
 - **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
-- **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler` 统一捕获转换，Controller/Facade 不写 try/catch。
-- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；表结构以 `deploy/docker-compose/init-sql/01-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表）。
+- **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler`（商品服务）、`AuthExceptionHandler`（认证服务）统一捕获转换，Controller/Facade 不写 try/catch。
+- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库表结构以 `deploy/docker-compose/init-sql/01-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表），用户库以 `02-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`03-user-data.sql` 提供超管与权限点种子数据。
 
 ---
 
@@ -131,11 +135,14 @@ ProductApiFacade ──► AppService（用例编排）
 ### 3.2 编译与测试
 
 ```bash
-# 全量编译 + 测试（7 个 reactor 模块）
+# 全量编译 + 测试（8 个 reactor 模块）
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw verify
 
 # 只构建商品服务及其上游依赖
 ./mvnw -pl coremall-product/coremall-product-provider -am clean package
+
+# 只构建认证服务及其上游依赖
+./mvnw -pl coremall-auth -am clean package
 ```
 
 ### 3.3 启动中间件
@@ -153,11 +160,13 @@ docker compose --env-file .env.dev -f docker-compose.middleware.yml up -d
 ./healthcheck.sh dev
 ```
 
-中间件清单：MySQL（商品库）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。
+中间件清单：MySQL（同实例承载商品库 `mall_product` 与用户库 `mall_user`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。
 
-### 3.4 启动商品服务
+### 3.4 启动应用服务
 
-dev 为默认 profile（`SPRING_PROFILES_ACTIVE=dev`），连接本机映射端口的中间件，密码经环境变量注入：
+dev 为默认 profile（`SPRING_PROFILES_ACTIVE=dev`），连接本机映射端口的中间件，密码经环境变量注入。
+
+商品服务：
 
 ```bash
 cd coremall-product/coremall-product-provider
@@ -168,6 +177,17 @@ REDIS_PASSWORD=<.env.dev 中的 REDIS_PASSWORD> \
 ```
 
 启动成功标志：日志出现 `Started ProductProviderApplication`，`curl http://localhost:8082/actuator/health` 返回 `{"status":"UP"}`，服务自动注册到 Nacos。
+
+认证服务：
+
+```bash
+cd coremall-auth
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+MYSQL_PASSWORD=<.env.dev 中的 MYSQL_PASSWORD> \
+../../mvnw spring-boot:run
+```
+
+启动成功标志：日志出现 `Started CoremallAuthApplication`，`curl http://localhost:8084/actuator/health` 返回 `{"status":"UP"}`；管理员登录入口为 `POST /api/auth/admin/login`，dev profile 内置了 `MYSQL_PASSWORD` 与 `JWT_SECRET` 的本地默认值，可直接启动。
 
 ### 3.5 管理控制台
 
@@ -190,7 +210,8 @@ docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
 
 | 变量 | 用途 | 默认值 |
 |---|---|---|
-| `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 商品数据源 | localhost:3306 / mall_product / coremall_rw |
+| `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 应用数据源（商品库/用户库同实例，账号 `coremall_rw` 同时授权两库） | localhost:3306 / mall_product / coremall_rw |
+| `JWT_SECRET` | 认证服务 JWT HS256 签名密钥，至少 32 字节 | dev profile 内置本地默认值，prod 必须经环境变量注入 |
 | `REDIS_HOST/PORT/PASSWORD` | 缓存连接 | localhost:6379 |
 | `NACOS_HOST/PORT/USERNAME/PASSWORD` | Dubbo 注册/配置中心及认证 | localhost:8848 / nacos / nacos |
 | `ROCKETMQ_NAMESRV` | NameServer 地址 | localhost:9876 |
@@ -272,9 +293,10 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 |---|---|---|
 | 8082 | product-provider HTTP / actuator | Dubbo 服务提供方 |
 | 8083 | coremall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，可用 `SERVER_PORT` 覆盖 |
+| 8084 | coremall-auth HTTP / actuator | 认证服务，管理员登录入口 `/api/auth/admin/login` |
 | 50052 | Dubbo Triple | RPC 服务端口 |
 | 22223 | Dubbo QoS | 运维命令端口，dev 关闭 |
-| 3306 | MySQL 商品库 | |
+| 3306 | MySQL（商品库 `mall_product` / 用户库 `mall_user`） | |
 | 6379 | Redis | |
 | 8848 / 9848 / 9849 | Nacos HTTP / gRPC 主 / gRPC 备 | |
 | 9876 | RocketMQ NameServer | |
