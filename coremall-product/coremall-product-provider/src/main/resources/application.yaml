@@ -17,7 +17,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_product}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
     username: ${MYSQL_USER:coremall_rw}
-    password: ${MYSQL_PASSWORD:}
+    password: ${MYSQL_PASSWORD:changeme_product}
     type: com.zaxxer.hikari.HikariDataSource
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:30}
