@@ -116,7 +116,7 @@ ProductApiFacade ──► AppService（用例编排）
 
 - **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
 - **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler` 统一捕获转换，Controller/Facade 不写 try/catch。
-- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；表结构以 `deploy/docker-compose/init-sql/01-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表）。
+- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；表结构以 `deploy/docker-compose/init-sql/01-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表）。
 
 ---
 

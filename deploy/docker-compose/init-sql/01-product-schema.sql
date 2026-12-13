@@ -1,12 +1,15 @@
+SET NAMES utf8mb4;
+
 CREATE DATABASE IF NOT EXISTS `mall_product`
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_0900_ai_ci;
 
 USE `mall_product`;
 
-CREATE TABLE IF NOT EXISTS `t_product` (
-                                           `id`                BIGINT UNSIGNED  NOT NULL COMMENT '商品ID，雪花算法生成',
-                                           `product_no`        VARCHAR(32)      NOT NULL COMMENT '商品业务编码',
+CREATE TABLE IF NOT EXISTS `t_product`
+(
+    `id`                BIGINT UNSIGNED  NOT NULL COMMENT '商品ID，雪花算法生成',
+    `product_no`        VARCHAR(32)      NOT NULL COMMENT '商品业务编码',
     `product_name`      VARCHAR(128)     NOT NULL COMMENT '商品名称',
     `category_id`       BIGINT UNSIGNED  NOT NULL COMMENT '叶子类目ID',
     `category_path`     VARCHAR(256)     NOT NULL COMMENT '类目路径快照',
@@ -28,10 +31,11 @@ CREATE TABLE IF NOT EXISTS `t_product` (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
     ROW_FORMAT=DYNAMIC COMMENT='商品SPU主表';
 
-CREATE TABLE IF NOT EXISTS `t_sku` (
-                                       `id`           BIGINT UNSIGNED  NOT NULL COMMENT 'SKU ID',
-                                       `product_id`   BIGINT UNSIGNED  NOT NULL COMMENT '商品ID',
-                                       `sku_code`     VARCHAR(64)      NOT NULL COMMENT 'SKU业务编码',
+CREATE TABLE IF NOT EXISTS `t_sku`
+(
+    `id`           BIGINT UNSIGNED  NOT NULL COMMENT 'SKU ID',
+    `product_id`   BIGINT UNSIGNED  NOT NULL COMMENT '商品ID',
+    `sku_code`     VARCHAR(64)      NOT NULL COMMENT 'SKU业务编码',
     `sku_name`     VARCHAR(128)     NOT NULL COMMENT 'SKU名称',
     `price`        DECIMAL(18,2)    NOT NULL DEFAULT 0.00 COMMENT '销售价',
     `market_price` DECIMAL(18,2)    NULL     COMMENT '市场价',
@@ -51,10 +55,11 @@ CREATE TABLE IF NOT EXISTS `t_sku` (
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
     ROW_FORMAT=DYNAMIC COMMENT='SKU表';
 
-CREATE TABLE IF NOT EXISTS `t_category` (
-                                            `id`         BIGINT UNSIGNED  NOT NULL COMMENT '类目ID',
-                                            `parent_id`  BIGINT UNSIGNED  NOT NULL DEFAULT 0 COMMENT '父类目ID',
-                                            `name`       VARCHAR(64)      NOT NULL COMMENT '类目名称',
+CREATE TABLE IF NOT EXISTS `t_category`
+(
+    `id`         BIGINT UNSIGNED  NOT NULL COMMENT '类目ID',
+    `parent_id`  BIGINT UNSIGNED  NOT NULL DEFAULT 0 COMMENT '父类目ID',
+    `name`       VARCHAR(64)      NOT NULL COMMENT '类目名称',
     `level`      TINYINT UNSIGNED NOT NULL COMMENT '层级',
     `path`       VARCHAR(256)     NOT NULL COMMENT '路径快照',
     `icon`       VARCHAR(512)     NULL     COMMENT '图标URL',
@@ -69,8 +74,8 @@ CREATE TABLE IF NOT EXISTS `t_category` (
     ROW_FORMAT=DYNAMIC COMMENT='商品类目表';
 
 CREATE TABLE IF NOT EXISTS `t_brand` (
-                                         `id`         BIGINT UNSIGNED  NOT NULL COMMENT '品牌ID',
-                                         `brand_name` VARCHAR(64)      NOT NULL COMMENT '品牌名称',
+    `id`         BIGINT UNSIGNED  NOT NULL COMMENT '品牌ID',
+    `brand_name` VARCHAR(64)      NOT NULL COMMENT '品牌名称',
     `logo`       VARCHAR(512)     NULL     COMMENT '品牌Logo',
     `status`     TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '状态',
     `created_at` DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -82,8 +87,8 @@ CREATE TABLE IF NOT EXISTS `t_brand` (
     ROW_FORMAT=DYNAMIC COMMENT='品牌表';
 
 CREATE TABLE IF NOT EXISTS `t_product_audit` (
-                                                 `id`              BIGINT UNSIGNED NOT NULL COMMENT '审计ID',
-                                                 `module`          VARCHAR(32)     NOT NULL COMMENT '模块',
+    `id`              BIGINT UNSIGNED NOT NULL COMMENT '审计ID',
+    `module`          VARCHAR(32)     NOT NULL COMMENT '模块',
     `action`          VARCHAR(32)     NOT NULL COMMENT '动作',
     `biz_id`          BIGINT UNSIGNED NULL     COMMENT '业务ID',
     `operator_id`     BIGINT UNSIGNED NOT NULL COMMENT '操作人ID',
