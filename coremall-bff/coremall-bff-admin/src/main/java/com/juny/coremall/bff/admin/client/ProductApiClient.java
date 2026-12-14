@@ -3,6 +3,7 @@ package com.juny.coremall.bff.admin.client;
 
 import com.juny.coremall.bff.admin.exception.BffErrorCode;
 import com.juny.coremall.bff.admin.security.CurrentUserResolver;
+import com.juny.coremall.comm.auth.AuthConstants;
 import com.juny.coremall.comm.api.ErrorCode;
 import com.juny.coremall.comm.exception.BizException;
 import com.juny.coremall.comm.exception.SystemException;
@@ -65,17 +66,18 @@ public class ProductApiClient {
     private <T> T invokeWithContext(String operation, Supplier<T> supplier) {
         try {
             RpcContext.getClientAttachment()
-                    .setAttachment("operator.id", String.valueOf(currentUserResolver.getUserId()))
-                    .setAttachment("operator.name", currentUserResolver.getUserName());
+                    .setAttachment(AuthConstants.ATTACHMENT_OPERATOR_ID,
+                            String.valueOf(currentUserResolver.getUserId()))
+                    .setAttachment(AuthConstants.ATTACHMENT_OPERATOR_NAME,
+                            currentUserResolver.getUserName());
             return supplier.get();
         } catch (RpcException e) {
             log.error("product-service {} failed, traceId={}", operation,
-                    MDC.get("traceId"), e);
+                    MDC.get(AuthConstants.MDC_TRACE_ID), e);
 
             // Dubbo 3.x: 消费端从 ServerContext 读取 Provider 回传的 attachment
-            String remoteCode = RpcContext.getServerContext().getAttachment("error.code");
-            String remoteCategory = RpcContext.getServerContext().getAttachment("error.category");
-
+            String remoteCode = RpcContext.getServerContext()
+                    .getAttachment(AuthConstants.ATTACHMENT_ERROR_CODE);
             if (remoteCode != null) {
                 // 透传下游业务错误码, 由全局异常处理器映射
                 throw new BizException(new RemoteErrorCode(remoteCode,
@@ -93,6 +95,7 @@ public class ProductApiClient {
             throw new SystemException(BffErrorCode.DOWNSTREAM_BIZ_ERROR);
         } finally {
             RpcContext.removeClientAttachment();
+            RpcContext.removeServerContext();
         }
     }
 

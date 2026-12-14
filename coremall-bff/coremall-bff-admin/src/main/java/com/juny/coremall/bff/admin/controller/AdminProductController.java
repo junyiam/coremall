@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,28 +32,33 @@ public class AdminProductController {
     private final AdminProductService adminProductService;
 
     @PostMapping("/create")
+    @PreAuthorize("hasPermission('product', 'CREATE')")
     public ApiResponse<AdminProductDetailVO> create(
             @Valid @RequestBody AdminCreateProductRequest request) {
         return ApiResponse.ok(adminProductService.create(request));
     }
 
     @PostMapping("/update")
+    @PreAuthorize("hasPermission('product', 'UPDATE')")
     public ApiResponse<AdminProductDetailVO> update(@Valid @RequestBody AdminUpdateProductRequest request) {
         return ApiResponse.ok(adminProductService.update(request));
     }
 
     @PostMapping("/delete")
+    @PreAuthorize("hasPermission('product', 'DELETE')")
     public ApiResponse<Void> delete(@Valid @RequestBody AdminDeleteProductRequest request) {
         adminProductService.delete(request);
         return ApiResponse.ok(null);
     }
 
     @GetMapping("/detail")
+    @PreAuthorize("hasPermission('product', 'VIEW')")
     public ApiResponse<AdminProductDetailVO> detail(@RequestParam @NotNull @Positive Long productId) {
         return ApiResponse.ok(adminProductService.detail(productId));
     }
 
     @GetMapping("/page")
+    @PreAuthorize("hasPermission('product', 'VIEW')")
     public ApiResponse<AdminProductPageVO> page(@Valid AdminListProductRequest request) {
         return ApiResponse.ok(adminProductService.page(request));
     }

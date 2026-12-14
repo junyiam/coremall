@@ -48,14 +48,21 @@ coremall/                          聚合根 pom，统一依赖版本管理
 ├── coremall-comm/                 公共基础库（无业务逻辑）
 │   ├── api/                       ApiResponse 统一信封、ErrorCode 接口、
 │   │                              CommonErrorCode、ErrorCategory 错误分类
+│   ├── auth/                      AuthConstants：JWT claims、userType、HTTP Header、
+│   │                              Dubbo attachment、MDC 键名等跨服务契约常量
 │   └── exception/                 BizException（业务异常）、SystemException（系统异常）
 ├── coremall-product/              商品域父工程
 │   ├── coremall-product-api/      Dubbo 契约包：ProductApi 接口、请求/响应 DTO、
 │   │                              ProductErrorCode，仅依赖 dubbo + lombok，可被消费方引用
 │   └── coremall-product-provider/ 商品服务实现（DDD 分层，可独立启动的 Spring Boot 应用）
 ├── coremall-bff/
-│   └── coremall-bff-admin/        管理端 BFF（开发中）：面向前端的 HTTP 接口，
-│                                  后续通过 Dubbo 调用商品域服务
+│   └── coremall-bff-admin/        管理端 BFF（端口 9801）：JWT/RBAC 鉴权、审计切面、
+│                                  通过 Dubbo 调用商品域服务的 HTTP 聚合层
+│       ├── security/              JwtVerifier、JwtAuthenticationFilter、AdminSecurityConfig、
+│       │                          BffPermissionEvaluator、JwtUser、CurrentUserResolver
+│       ├── audit/                 @AuditLog 注解与 AuditLogAspect 审计切面
+│       ├── client/                ProductApiClient：Dubbo 消费与操作人 attachment 透传
+│       └── controller/            管理端 HTTP 接口，@PreAuthorize 方法级权限控制
 └── coremall-auth/                认证服务（可独立启动的 Spring Boot 应用，端口 8084）：
                                    管理员登录、BCrypt 凭据校验、JWT 签发、登录失败锁定与登录审计
 ```
@@ -99,10 +106,12 @@ ProductProviderApplication          启动类（@EnableDubbo + @MapperScan）
 
 ```
 管理端前端
-   │ HTTP
+   │ HTTP（Authorization: Bearer <JWT>）
    ▼
-coremall-bff-admin (8082，开发中)
-   │ Dubbo Triple（Nacos 服务发现，接口版本 1.0.0）
+coremall-bff-admin (9801)
+   │ JwtAuthenticationFilter 验签 + userType=ADMIN 校验，
+   │ @PreAuthorize 按 product:* 权限点做方法级鉴权
+   │ Dubbo Triple（Nacos 服务发现，接口版本 1.0.0，attachment 透传操作人）
    ▼
 ProductApiFacade ──► AppService（用例编排）
    │                    │
@@ -121,6 +130,25 @@ ProductApiFacade ──► AppService（用例编排）
 - **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
 - **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler`（商品服务）、`AuthExceptionHandler`（认证服务）统一捕获转换，Controller/Facade 不写 try/catch。
 - **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库表结构以 `deploy/docker-compose/init-sql/01-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表），用户库以 `02-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`03-user-data.sql` 提供超管与权限点种子数据。
+
+### 2.5 认证与鉴权（JWT + RBAC）
+
+跨服务的字符串契约统一收敛在 `coremall-comm` 的 `AuthConstants`（JWT claim 键名、userType 取值、Header、Dubbo attachment、MDC 键名），auth 签发与 bff-admin 验签共用，禁止各处散落字面量。
+
+**登录与签发（coremall-auth，端口 8084）**
+
+1. `POST /api/auth/admin/login` 校验账号状态、失败锁定策略与 BCrypt（strength 12）密码；
+2. 聚合 RBAC 权限点（如 `product:CREATE`），由 `JwtTokenProvider` 签发 HS256 JWT，claims 含 `userId`、`userName`、`userType=ADMIN`、`permissions`，issuer 固定 `mall-auth`，默认有效期 120 分钟；
+3. 签名密钥来自 `coremall.auth.jwt-secret`，**bff-admin 必须配置完全相同的密钥与 issuer**，否则验签失败。
+
+**验签与授权（coremall-bff-admin，端口 9801）**
+
+- `AdminSecurityConfig`：无状态会话、关闭 CSRF/表单登录，仅 `/health`、`/actuator/health`、`/actuator/info` 免认证，其余请求一律 `authenticated()`；未认证返回 401、权限不足返回 403，响应体均为 `ApiResponse` 错误信封；
+- `JwtAuthenticationFilter`：解析 `Authorization: Bearer <token>`，验签并强制 `userType=ADMIN`（CUSTOMER token 访问后台直接拒绝），通过后把权限点映射为 `GrantedAuthority` 写入 `SecurityContext`，操作人 ID 写入 MDC（键 `operatorId`）；
+- `BffPermissionEvaluator`：支撑 SpEL `hasPermission('product', 'CREATE')`，拼接为 `product:CREATE` 后与 token 权限点集合匹配。**必须通过 `MethodSecurityExpressionHandler` 显式注册**，否则 `@EnableMethodSecurity` 默认使用 `DenyAllPermissionEvaluator`，所有 `hasPermission` 恒为 false；
+- 控制器方法级权限：create/update/delete/detail/page 分别要求 `product:CREATE/UPDATE/DELETE/VIEW/VIEW`，权限点种子见 `03-user-data.sql`；
+- `@AuditLog` + `AuditLogAspect`：环绕切面记录模块、动作、操作人、成败、耗时与 traceId，当前落日志供采集，后续可替换为审计表/审计服务；
+- `ProductApiClient` 发起 Dubbo 调用时经 attachment 透传 `operator.id`/`operator.name`，并读取 Provider 回传的 `error.code` 透传下游业务错误码。
 
 ---
 
@@ -189,6 +217,17 @@ MYSQL_PASSWORD=<.env.dev 中的 MYSQL_PASSWORD> \
 
 启动成功标志：日志出现 `Started CoremallAuthApplication`，`curl http://localhost:8084/actuator/health` 返回 `{"status":"UP"}`；管理员登录入口为 `POST /api/auth/admin/login`，dev profile 内置了 `MYSQL_PASSWORD` 与 `JWT_SECRET` 的本地默认值，可直接启动。
 
+管理端 BFF：
+
+```bash
+cd coremall-bff/coremall-bff-admin
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+JWT_SECRET=<.env.dev 中的 JWT_SECRET，须与认证服务一致> \
+../../mvnw spring-boot:run
+```
+
+启动成功标志：日志出现 `Started BffAdminApplication`，监听 9801 端口；`curl http://localhost:9801/health` 免认证可访问，业务接口无 token 时返回 401 错误信封。dev profile 内置 `JWT_SECRET` 默认值（与认证服务 dev 默认值相同），Nacos 凭据默认 `nacos/nacos`；BFF 启动依赖 Nacos 在线（注册中心兼配置中心，开启鉴权），商品 provider 不在线时 `consumer.check=false` 不阻断启动，调用时返回 503。
+
 ### 3.5 管理控制台
 
 | 控制台 | 地址 | 默认账号 | 启动方式 |
@@ -211,7 +250,7 @@ docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
 | 变量 | 用途 | 默认值 |
 |---|---|---|
 | `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 应用数据源（商品库/用户库同实例，账号 `coremall_rw` 同时授权两库） | localhost:3306 / mall_product / coremall_rw |
-| `JWT_SECRET` | 认证服务 JWT HS256 签名密钥，至少 32 字节 | dev profile 内置本地默认值，prod 必须经环境变量注入 |
+| `JWT_SECRET` | JWT HS256 签名密钥，至少 32 字节；认证服务签发与 bff-admin 验签必须使用同一值 | 两个服务的 dev profile 内置相同本地默认值，prod 必须经环境变量注入 |
 | `REDIS_HOST/PORT/PASSWORD` | 缓存连接 | localhost:6379 |
 | `NACOS_HOST/PORT/USERNAME/PASSWORD` | Dubbo 注册/配置中心及认证 | localhost:8848 / nacos / nacos |
 | `ROCKETMQ_NAMESRV` | NameServer 地址 | localhost:9876 |
@@ -292,10 +331,10 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 | 端口 | 服务 | 备注 |
 |---|---|---|
 | 8082 | product-provider HTTP / actuator | Dubbo 服务提供方 |
-| 8083 | coremall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，可用 `SERVER_PORT` 覆盖 |
+| 9801 | coremall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，JWT/RBAC 鉴权入口 |
 | 8084 | coremall-auth HTTP / actuator | 认证服务，管理员登录入口 `/api/auth/admin/login` |
 | 50052 | Dubbo Triple | RPC 服务端口 |
-| 22223 | Dubbo QoS | 运维命令端口，dev 关闭 |
+| 22223 / 22224 | Dubbo QoS | 运维命令端口，分别对应 product-provider / bff-admin |
 | 3306 | MySQL（商品库 `mall_product` / 用户库 `mall_user`） | |
 | 6379 | Redis | |
 | 8848 / 9848 / 9849 | Nacos HTTP / gRPC 主 / gRPC 备 | |

@@ -7,6 +7,7 @@ import com.juny.coremall.auth.exception.AuthErrorCode;
 import com.juny.coremall.auth.jwt.JwtTokenProvider;
 import com.juny.coremall.auth.persistence.po.AdminUserPO;
 import com.juny.coremall.auth.repository.AdminUserRepository;
+import com.juny.coremall.comm.auth.AuthConstants;
 import com.juny.coremall.comm.exception.BizException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,7 +70,7 @@ public class AdminAuthService {
         logRecorder.success(user.getId(), user.getUsername(), clientIp, userAgent);
         log.info("admin login success, userId={}, username={}", user.getId(), user.getUsername());
 
-        return new AdminLoginResponse(token, "Bearer",
+        return new AdminLoginResponse(token, AuthConstants.TOKEN_TYPE_BEARER,
                 tokenProvider.getExpiresInSeconds(),
                 user.getId(), user.getUsername(), user.getRealName(), permissions);
     }

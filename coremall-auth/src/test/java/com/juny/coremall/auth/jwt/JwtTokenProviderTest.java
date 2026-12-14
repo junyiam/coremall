@@ -39,6 +39,7 @@ class JwtTokenProviderTest {
         assertEquals("1", claims.getSubject());
         assertEquals(1L, ((Number) claims.get("userId")).longValue());
         assertEquals("admin", claims.get("userName", String.class));
+        assertEquals("ADMIN", claims.get("userType", String.class));
         assertEquals(permissions, claims.get("permissions", List.class));
         assertEquals(7200L, provider.getExpiresInSeconds());
         assertTrue(claims.getExpiration().after(claims.getIssuedAt()));

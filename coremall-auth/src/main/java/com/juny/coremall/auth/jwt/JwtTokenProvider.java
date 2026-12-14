@@ -1,6 +1,7 @@
 package com.juny.coremall.auth.jwt;
 
 
+import com.juny.coremall.comm.auth.AuthConstants;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,8 +21,6 @@ import java.util.Map;
  */
 @Component
 public class JwtTokenProvider {
-
-    public static final String USER_TYPE_ADMIN = "ADMIN";
 
     private final SecretKey key;
     private final String issuer;
@@ -48,9 +47,10 @@ public class JwtTokenProvider {
                 .issuer(issuer)
                 .subject(String.valueOf(adminId))
                 .claims(Map.of(
-                        "userId", adminId,
-                        "userName", userName,
-                        "permissions", permissions))
+                        AuthConstants.CLAIM_USER_ID, adminId,
+                        AuthConstants.CLAIM_USER_NAME, userName,
+                        AuthConstants.CLAIM_USER_TYPE, AuthConstants.USER_TYPE_ADMIN,
+                        AuthConstants.CLAIM_PERMISSIONS, permissions))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(ttl)))
                 .signWith(key)
