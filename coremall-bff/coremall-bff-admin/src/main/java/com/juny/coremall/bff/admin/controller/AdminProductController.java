@@ -10,6 +10,8 @@ import com.juny.coremall.bff.admin.dto.response.AdminProductDetailVO;
 import com.juny.coremall.bff.admin.dto.response.AdminProductPageVO;
 import com.juny.coremall.bff.admin.service.AdminProductService;
 import com.juny.coremall.comm.api.ApiResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
  *
  * Created by jun.Y on 2026/12/10
  */
+@Tag(name = "商品管理", description = "后台商品 CRUD 接口")
 @RestController
 @RequestMapping("/api/admin/product")
 @RequiredArgsConstructor
@@ -32,6 +35,7 @@ public class AdminProductController {
 
     private final AdminProductService adminProductService;
 
+    @Operation(summary = "创建商品", description = "创建一个新的商品 SPU 及其 SKU")
     @PostMapping("/create")
     @PreAuthorize("hasPermission('product', 'CREATE')")
     @AuditLog(module = "PRODUCT", action = "CREATE", bizId = "#request.productName()")
@@ -40,6 +44,7 @@ public class AdminProductController {
         return ApiResponse.ok(adminProductService.create(request));
     }
 
+    @Operation(summary = "更新商品", description = "部分更新商品基础信息或全量替换 SKU")
     @PostMapping("/update")
     @PreAuthorize("hasPermission('product', 'UPDATE')")
     @AuditLog(module = "PRODUCT", action = "UPDATE", bizId = "#request.productId()")
@@ -47,6 +52,7 @@ public class AdminProductController {
         return ApiResponse.ok(adminProductService.update(request));
     }
 
+    @Operation(summary = "删除商品", description = "删除商品")
     @PostMapping("/delete")
     @PreAuthorize("hasPermission('product', 'DELETE')")
     @AuditLog(module = "PRODUCT", action = "DELETE", bizId = "#request.productId()")
@@ -55,12 +61,14 @@ public class AdminProductController {
         return ApiResponse.ok(null);
     }
 
+    @Operation(summary = "查询商品详情", description = "查询商品详情信息")
     @GetMapping("/detail")
     @PreAuthorize("hasPermission('product', 'VIEW')")
     public ApiResponse<AdminProductDetailVO> detail(@RequestParam @NotNull @Positive Long productId) {
         return ApiResponse.ok(adminProductService.detail(productId));
     }
 
+    @Operation(summary = "分页查询商品", description = "分页查询商品详情信息")
     @GetMapping("/page")
     @PreAuthorize("hasPermission('product', 'VIEW')")
     public ApiResponse<AdminProductPageVO> page(@Valid AdminListProductRequest request) {
