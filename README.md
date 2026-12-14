@@ -234,7 +234,7 @@ JWT_SECRET=<.env.dev 中的 JWT_SECRET，须与认证服务一致> \
 |---|---|---|---|
 | Nacos | http://localhost:8848/nacos | nacos / nacos | 随中间件栈启动 |
 | RocketMQ Dashboard | http://localhost:9999 | 无需登录 | 随中间件栈启动 |
-| Kibana | http://localhost:5601 | 内置账号体系 | 随中间件栈启动 |
+| Kibana | http://localhost:5601 | elastic / `ES_PASSWORD`（dev 默认 `changeme_es`） | 随中间件栈启动 |
 | Dubbo Admin | http://localhost:38080 | root / root | 见下，按需启动 |
 
 ```bash
@@ -255,6 +255,8 @@ docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
 | `NACOS_HOST/PORT/USERNAME/PASSWORD` | Dubbo 注册/配置中心及认证 | localhost:8848 / nacos / nacos |
 | `ROCKETMQ_NAMESRV` | NameServer 地址 | localhost:9876 |
 | `ES_URIS/USERNAME/PASSWORD` | Elasticsearch | localhost:9200 / elastic |
+| `ES_PASSWORD` | Elasticsearch `elastic` 超管密码，即 Kibana 界面登录密码 | `changeme_es` |
+| `KIBANA_SYSTEM_PASSWORD` | Kibana 容器内部连接 ES 的 `kibana_system` 服务账号密码，该账号禁止登录 Kibana 界面 | `changeme_kibana` |
 | `WORKER_ID` | 雪花算法 worker 编号（0–1023） | 0 |
 | `TRACING_SAMPLE` | 链路采样率 | dev=1.0，prod=0.1 |
 
