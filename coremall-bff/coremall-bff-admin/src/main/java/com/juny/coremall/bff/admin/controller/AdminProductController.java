@@ -1,6 +1,7 @@
 package com.juny.coremall.bff.admin.controller;
 
 
+import com.juny.coremall.bff.admin.audit.AuditLog;
 import com.juny.coremall.bff.admin.dto.request.AdminCreateProductRequest;
 import com.juny.coremall.bff.admin.dto.request.AdminDeleteProductRequest;
 import com.juny.coremall.bff.admin.dto.request.AdminListProductRequest;
@@ -33,6 +34,7 @@ public class AdminProductController {
 
     @PostMapping("/create")
     @PreAuthorize("hasPermission('product', 'CREATE')")
+    @AuditLog(module = "PRODUCT", action = "CREATE", bizId = "#request.productName()")
     public ApiResponse<AdminProductDetailVO> create(
             @Valid @RequestBody AdminCreateProductRequest request) {
         return ApiResponse.ok(adminProductService.create(request));
@@ -40,12 +42,14 @@ public class AdminProductController {
 
     @PostMapping("/update")
     @PreAuthorize("hasPermission('product', 'UPDATE')")
+    @AuditLog(module = "PRODUCT", action = "UPDATE", bizId = "#request.productId()")
     public ApiResponse<AdminProductDetailVO> update(@Valid @RequestBody AdminUpdateProductRequest request) {
         return ApiResponse.ok(adminProductService.update(request));
     }
 
     @PostMapping("/delete")
     @PreAuthorize("hasPermission('product', 'DELETE')")
+    @AuditLog(module = "PRODUCT", action = "DELETE", bizId = "#request.productId()")
     public ApiResponse<Void> delete(@Valid @RequestBody AdminDeleteProductRequest request) {
         adminProductService.delete(request);
         return ApiResponse.ok(null);
