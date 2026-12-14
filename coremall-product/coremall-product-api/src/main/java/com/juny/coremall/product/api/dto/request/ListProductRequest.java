@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import java.io.Serializable;
+
 /**
  *
  * Created by jun.Y on 2026/12/10
@@ -25,7 +27,7 @@ public record ListProductRequest(
         @Min(value = 1, message = "每页最少1条")
         @Max(value = 100, message = "每页最多100条")
         Integer pageSize
-) {
+) implements Serializable {
     public ListProductRequest {
         if (pageNum == null) pageNum = 1;
         if (pageSize == null) pageSize = 20;

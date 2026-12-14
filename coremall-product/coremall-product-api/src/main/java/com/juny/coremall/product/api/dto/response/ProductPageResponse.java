@@ -1,6 +1,7 @@
 package com.juny.coremall.product.api.dto.response;
 
 
+import java.io.Serializable;
 import java.util.List;
 
 /**
@@ -12,7 +13,7 @@ public record ProductPageResponse(
         long total,
         int pageNum,
         int pageSize
-) {
+) implements Serializable {
     public ProductPageResponse {
         if (records == null) records = List.of();
     }

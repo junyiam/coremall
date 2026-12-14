@@ -68,6 +68,8 @@ KIBANA_SYSTEM_PASSWORD=$(gen_password)
 ROCKETMQ_BROKER_CONF=${BROKER_CONF}
 
 # ==================== 应用 ====================
+# Spring profile 与 init.sh 的环境参数对齐：./init.sh dev → dev，prod → prod
+SPRING_PROFILES_ACTIVE=${ENV}
 # bff-admin 验签与 auth 服务签发共用，HS256 要求至少 32 字节
 JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 WORKER_ID=0

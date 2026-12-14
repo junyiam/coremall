@@ -249,6 +249,7 @@ docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
 
 | 变量 | 用途 | 默认值 |
 |---|---|---|
+| `SPRING_PROFILES_ACTIVE` | 容器内 Spring profile，由 env 文件驱动：`.env.dev` 为 dev（Swagger 开放、DEBUG/SQL 日志、全量采样），`.env.prod` 为 prod；compose 缺省回退 prod | dev（`.env.example`）/ prod（未设置时） |
 | `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 应用数据源（商品库/用户库同实例，账号 `coremall_rw` 同时授权两库） | localhost:3306 / mall_product / coremall_rw |
 | `JWT_SECRET` | JWT HS256 签名密钥，至少 32 字节；认证服务签发与 bff-admin 验签必须使用同一值 | 两个服务的 dev profile 内置相同本地默认值，prod 必须经环境变量注入 |
 | `REDIS_HOST/PORT/PASSWORD` | 缓存连接 | localhost:6379 |
@@ -312,7 +313,7 @@ cd deploy/docker-compose
 docker compose --env-file .env.dev -f docker-compose.app.yml up -d
 ```
 
-`docker-compose.app.yml` 复用外部网络 `coremall-net`，通过容器名访问中间件（如 `coremall-mysql-product`、`coremall-nacos`），镜像标签由 `APP_VERSION` 控制。
+`docker-compose.app.yml` 复用外部网络 `coremall-net`，通过容器名访问中间件（如 `coremall-mysql-product`、`coremall-nacos`），镜像标签由 `APP_VERSION` 控制。容器的 Spring profile 由 env 文件中的 `SPRING_PROFILES_ACTIVE` 决定：`.env.dev` 起的是 dev 容器（Swagger 免认证、DEBUG/SQL 日志、全量采样），生产环境改用 `.env.prod`（prod profile，Swagger 需认证、INFO 日志）。dev profile 的中间件地址使用 `${ENV:localhost}` 形式占位符，IDE 运行无环境变量时回退 localhost，容器内由 compose 注入服务名，一套配置两种场景通用。
 
 三套编排职责分离：
 
@@ -379,7 +380,7 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 
 ## 六、补充说明
 
-- **Profile 差异**：`dev` 连接 localhost 中间件、全量采样、SQL 日志输出、Dubbo 自动注册；`prod` 面向容器内服务名、采样率 0.1、开启优雅上下线。
+- **Profile 差异**：两个 profile 的中间件地址都走环境变量占位符（默认 localhost），区别在运行特性——`dev` 全量采样、SQL/DEBUG 日志、Dubbo 自动注册、Swagger 免认证，IDE 与本地 Docker 部署（`.env.dev`）共用；`prod` 采样率 0.1、INFO 日志、Swagger 需认证、优雅上下线，由 `.env.prod` 激活。
 - **Nacos 认证**：中间件 Nacos 默认开启鉴权，Dubbo 客户端与 Dubbo Admin 均需配置 `NACOS_USERNAME/PASSWORD`，否则注册与配置拉取返回 403。
 - **Dubbo Admin 局限**：0.6.0 的订阅者查询接口未携带 Nacos token，鉴权开启时该视图 403（仅影响消费者连接信息，服务列表与接口定义不受影响）。
 - **RocketMQ brokerIP**：dev 的 `broker.conf` 使用 `brokerIP1=localhost` 适配宿主机 IDE 调试；prod 使用容器名，配置路径由 env 文件的 `ROCKETMQ_BROKER_CONF` 切换。

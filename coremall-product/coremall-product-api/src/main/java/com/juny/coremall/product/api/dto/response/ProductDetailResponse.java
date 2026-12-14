@@ -1,6 +1,7 @@
 package com.juny.coremall.product.api.dto.response;
 
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -18,5 +19,5 @@ public record ProductDetailResponse(
         List<SkuDetailResponse> skus,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
-) {
+) implements Serializable {
 }

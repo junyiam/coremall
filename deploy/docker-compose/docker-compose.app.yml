@@ -11,7 +11,8 @@ services:
     container_name: coremall-product-provider
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      # 由 .env.<ENV> 决定 Spring profile；变量缺失时回退 prod，避免生产误跑 dev
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       WORKER_ID: ${WORKER_ID:-5}
       NACOS_HOST: coremall-nacos
       NACOS_PORT: 8848
@@ -50,7 +51,8 @@ services:
     container_name: coremall-bff-admin
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      # 由 .env.<ENV> 决定 Spring profile；变量缺失时回退 prod，避免生产误跑 dev
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       NACOS_HOST: coremall-nacos
       NACOS_PORT: 8848
       NACOS_USERNAME: ${NACOS_USERNAME:-nacos}

@@ -4,6 +4,7 @@ import com.juny.coremall.product.api.dto.comm.SkuDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
+import java.io.Serializable;
 import java.util.List;
 
 /**
@@ -26,5 +27,5 @@ public record CreateProductRequest(
         @Size(max = 200)
         @Valid
         List<SkuDTO> skus
-) {
+) implements Serializable {
 }

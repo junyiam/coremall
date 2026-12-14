@@ -62,6 +62,8 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./init-sql:/docker-entrypoint-initdb.d:ro
+      # 强制客户端 utf8mb4，否则容器内 mysql 客户端默认 latin1，中文备注显示为 ???
+      - ./mysql/conf.d:/etc/mysql/conf.d:ro
     ports:
       - "3306:3306"
     networks:

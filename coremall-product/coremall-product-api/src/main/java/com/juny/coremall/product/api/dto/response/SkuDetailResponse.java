@@ -1,5 +1,6 @@
 package com.juny.coremall.product.api.dto.response;
 
+import java.io.Serializable;
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -13,5 +14,5 @@ public record SkuDetailResponse(
         BigDecimal price,
         Map<String, String> attributes,
         String status
-) {
+) implements Serializable {
 }

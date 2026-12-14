@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import java.io.Serializable;
 import java.util.List;
 
 /**
@@ -27,5 +28,5 @@ public record UpdateProductRequest(
         @Size(max = 200, message = "单次最多更新200个SKU")
         @Valid
         List<SkuDTO> skus
-) {
+) implements Serializable {
 }
