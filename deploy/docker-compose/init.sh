@@ -68,6 +68,8 @@ KIBANA_SYSTEM_PASSWORD=$(gen_password)
 ROCKETMQ_BROKER_CONF=${BROKER_CONF}
 
 # ==================== 应用 ====================
+# bff-admin 验签与 auth 服务签发共用，HS256 要求至少 32 字节
+JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 WORKER_ID=0
 TRACING_SAMPLE=$([[ "$ENV" == "dev" ]] && echo "1.0" || echo "0.1")
 APP_VERSION=1.0.0

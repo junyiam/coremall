@@ -44,3 +44,32 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+
+  coremall-bff-admin:
+    image: coremall/coremall-bff-admin:${APP_VERSION:-latest}
+    container_name: coremall-bff-admin
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      NACOS_HOST: coremall-nacos
+      NACOS_PORT: 8848
+      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
+      REDIS_HOST: coremall-redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # 必须与 coremall-auth 使用同一 JWT_SECRET，否则验签失败
+      JWT_SECRET: ${JWT_SECRET}
+      TRACING_SAMPLE: 0.1
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "9801:9801"
+      - "22224:22224"
+    networks:
+      - coremall-net
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9801/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s

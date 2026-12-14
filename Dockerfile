@@ -4,11 +4,19 @@ FROM maven:3.9.9-eclipse-temurin-21 AS builder
 WORKDIR /build
 
 # 先复制各级 POM 文件，利用 Docker 层缓存加速依赖下载
+# 注意：根 pom 聚合了 4 个模块，reactor 解析要求所有模块的 pom 都在，
+# 即使 -pl 只构建其中一部分；未选中模块的 src 不复制即可
 COPY pom.xml ./
 COPY coremall-comm/pom.xml coremall-comm/
 COPY coremall-product/pom.xml coremall-product/
 COPY coremall-product/coremall-product-api/pom.xml coremall-product/coremall-product-api/
 COPY coremall-product/coremall-product-provider/pom.xml coremall-product/coremall-product-provider/
+COPY coremall-bff/pom.xml coremall-bff/
+COPY coremall-bff/coremall-bff-admin/pom.xml coremall-bff/coremall-bff-admin/
+COPY coremall-auth/pom.xml coremall-auth/
+
+# 国内构建走阿里云 Maven 镜像，避免直连 Central 过慢
+COPY docker/maven-settings.xml /usr/share/maven/conf/settings.xml
 
 # 预下载依赖（如果 pom 未变，这一层会被缓存）
 RUN mvn -B -pl coremall-product/coremall-product-provider -am dependency:go-offline -DskipTests || true
@@ -30,16 +38,18 @@ RUN apt-get update \
     && echo "Asia/Shanghai" > /etc/timezone \
     && rm -rf /var/lib/apt/lists/*
 
-# 创建非 root 用户
-RUN groupadd -r coremall && useradd -r -g coremall -s /sbin/nologin coremall
+# 创建非 root 用户；-m 创建家目录，Dubbo 元数据缓存(~/.dubbo)与
+# Nacos 客户端日志(~/logs/nacos)都需要可写的家目录
+RUN groupadd -r coremall \
+    && useradd -r -m -d /home/coremall -g coremall -s /sbin/nologin coremall
 
 WORKDIR /app
 
 # 从构建阶段复制 jar
 COPY --from=builder /build/coremall-product/coremall-product-provider/target/*.jar /app/app.jar
 
-# 调整文件权限
-RUN chown -R coremall:coremall /app
+# 调整文件权限并预置 OOM dump 目录
+RUN mkdir -p /app/dumps && chown -R coremall:coremall /app /home/coremall
 
 USER coremall
 

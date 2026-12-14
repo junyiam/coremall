@@ -181,14 +181,14 @@ cd deploy/docker-compose
 # 首次：生成 .env.dev、secrets、Nacos 建表脚本、broker.conf 与 Docker 网络
 ./init.sh dev
 
-# 启动 9 个中间件容器（含 rocketmq-init / elasticsearch-setup 两个一次性初始化任务）
+# 启动 10 个中间件容器（含 rocketmq-init / elasticsearch-setup 两个一次性初始化任务）
 docker compose --env-file .env.dev -f docker-compose.middleware.yml up -d
 
 # 健康检查，预期 7 通过 0 失败
 ./healthcheck.sh dev
 ```
 
-中间件清单：MySQL（同实例承载商品库 `mall_product` 与用户库 `mall_user`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。
+中间件清单：MySQL（同实例承载商品库 `mall_product` 与用户库 `mall_user`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana、Filebeat。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。Filebeat 挂载 `/var/lib/docker/containers` 与 docker.sock，采集所有容器的标准输出日志写入 Elasticsearch（索引 `filebeat-*`，按 `container.name` 区分服务），不暴露宿主端口。
 
 ### 3.4 启动应用服务
 
@@ -260,20 +260,48 @@ docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
 | `WORKER_ID` | 雪花算法 worker 编号（0–1023） | 0 |
 | `TRACING_SAMPLE` | 链路采样率 | dev=1.0，prod=0.1 |
 
+### 3.7 在 Kibana 查看应用日志
+
+Filebeat 以容器日志输入采集 Docker json-file 日志，经 `add_docker_metadata` 处理器补充 `container.name` 字段，写入 ES 的 `filebeat-*` 索引（ILM 管理，data stream 名 `filebeat-8.13.4`）。Java 多行堆栈由 Filebeat 按日志行首日期合并为单条文档。
+
+首次使用在 Kibana（http://localhost:5601，elastic 账号）做一次性配置：
+
+1. **Stack Management → Data Views → Create data view**：名称与索引模式均填 `filebeat-*`，时间字段选 `@timestamp`，保存；也可用 API 一步创建：
+
+   ```bash
+   curl -u "elastic:$ES_PASSWORD" -X POST "http://localhost:5601/api/data_views/data_view" \
+     -H 'kbn-xsrf: true' -H 'Content-Type: application/json' \
+     -d '{"data_view":{"title":"filebeat-*","name":"filebeat-* (容器日志)","timeFieldName":"@timestamp"}}'
+   ```
+2. 进入 **Analytics → Discover**，左上角选择 `filebeat-*` data view；
+3. 用 KQL 按服务过滤：
+   - 商品服务：`container.name: "coremall-product-provider"`
+   - 管理端 BFF：`container.name: "coremall-bff-admin"`
+   - 两个服务一起看：`container.name: ("coremall-product-provider" or "coremall-bff-admin")`
+4. 关键字在 `message` 字段全文检索（如 `message: "audit"`、`message: "ERROR"`）；当前应用输出纯文本日志，尚无 `log.level` 字段，需要按级别结构化筛选可后续引入 ECS JSON encoder。
+
+注意：Filebeat 只采集 **Docker 容器**的日志，IDE / `mvn spring-boot:run` 本地进程的日志不会出现在 Kibana；应用需按第四章容器化方式运行。
+
 ---
 
 ## 四、容器化部署
 
 ### 4.1 构建应用镜像
 
-仓库根目录提供多阶段 `Dockerfile`（构建上下文必须是仓库根目录）：
+仓库根目录提供两个多阶段 Dockerfile（构建上下文必须是仓库根目录）：
 
 ```bash
-docker build -t coremall/coremall-product-provider:1.0.0 .
+# 商品服务
+docker build -f Dockerfile -t coremall/coremall-product-provider:1.0.0 .
+
+# 管理端 BFF
+docker build -f Dockerfile.bff-admin -t coremall/coremall-bff-admin:1.0.0 .
 ```
 
 - 构建层 `maven:3.9.9-eclipse-temurin-21` 内完成 reactor 构建，运行层 `eclipse-temurin:21-jre-jammy` 只含 jar
-- 非 root 用户运行，内置 `HEALTHCHECK` 探测 `/actuator/health`，暴露 8082（HTTP）、50052（Triple）、22223（QoS）
+- 构建层通过 `docker/maven-settings.xml` 配置阿里云 Maven 公共代理，避免容器内直连 Maven Central 过慢；该文件只含镜像地址、无凭据
+- 非 root 用户运行，内置 `HEALTHCHECK` 探测 `/actuator/health`
+- product-provider 暴露 8082（HTTP）、50052（Triple）、22223（QoS）；bff-admin 暴露 9801（HTTP）、22224（QoS）
 
 ### 4.2 Docker Compose 部署应用
 
@@ -290,8 +318,8 @@ docker compose --env-file .env.dev -f docker-compose.app.yml up -d
 
 | 文件 | 内容 | 生命周期 |
 |---|---|---|
-| `docker-compose.middleware.yml` | 9 个中间件 + 2 个一次性初始化任务 | 长期运行 |
-| `docker-compose.app.yml` | 商品服务应用容器 | 随应用发布重建 |
+| `docker-compose.middleware.yml` | 10 个中间件（含 Filebeat）+ 2 个一次性初始化任务 | 长期运行 |
+| `docker-compose.app.yml` | 商品服务与 bff-admin 两个应用容器 | 随应用发布重建 |
 | `docker-compose.admin.yml` | Dubbo Admin 治理控制台 | 按需启停 |
 
 ### 4.3 初始化机制（首次启动自动完成）

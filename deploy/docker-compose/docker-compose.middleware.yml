@@ -14,6 +14,7 @@ volumes:
   rocketmq-broker-store:
   es-data:
   kibana-data:
+  filebeat-data:
 
 services:
   # ==================== RocketMQ 卷权限初始化 ====================
@@ -324,3 +325,27 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
+
+  # ==================== Filebeat（容器日志采集 → Elasticsearch） ====================
+  # 采集全部容器的 json-file 日志，经 add_docker_metadata 打上 container.name 标签，
+  # 写入 ES 的 filebeat-* 索引（data stream：filebeat-<版本>），Kibana 端按容器名检索应用日志。
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.13.4
+    container_name: coremall-filebeat
+    restart: unless-stopped
+    # 挂载的配置文件权限宽松，关闭属主严格校验；读取 docker.sock 需 root
+    user: root
+    command: ["--strict.perms=false"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ES_PASSWORD: ${ES_PASSWORD}
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # registry 持久化，重启后不重复采集
+      - filebeat-data:/usr/share/filebeat/data
+    networks:
+      - coremall-net
