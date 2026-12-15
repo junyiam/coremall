@@ -14,35 +14,81 @@
 
     <artifactId>coremall-comm</artifactId>
     <name>coremall-comm</name>
-    <description>公共基础模块：统一响应体(Result/PageResult)、错误码(ErrorCode)、业务异常(BizException)、全局异常处理(GlobalExceptionHandler)</description>
-
-    <properties>
-        <java.version>21</java.version>
-        <maven.compiler.release>21</maven.compiler.release>
-        <maven.compiler.parameters>true</maven.compiler.parameters>
-    </properties>
+    <description>公共模块：统一响应体、错误码、异常基类、JWT、Dubbo 错误码过滤器</description>
 
     <dependencies>
-        <!-- GlobalExceptionHandler 依赖 spring-web / spring-webmvc / spring-context 及 Jackson -->
+        <!-- ==================== 统一响应体 / 错误码 ==================== -->
+
+        <!-- ApiResponse 的 @JsonInclude 注解 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+
+        <!-- ApiResponse 的 MDC、ErrorCodeFilter 的 @Slf4j -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+
+        <!-- ==================== Spring Boot 自动配置 ==================== -->
+
+        <!-- JwtAutoConfiguration 需要 @AutoConfiguration、@ConditionalOnProperty -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
         </dependency>
-        <!-- jakarta.validation.ConstraintViolationException（Hibernate Validator） -->
+
+        <!-- JwtProperties 需要 @ConfigurationProperties，编译期生成元数据 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-validation</artifactId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
         </dependency>
-        <!-- GlobalExceptionHandler 引用 org.springframework.dao.DuplicateKeyException（位于 spring-tx） -->
+
+        <!-- ==================== JWT ==================== -->
+
+        <!-- JwtTokenProvider 编译依赖 jjwt-api -->
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-tx</artifactId>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
         </dependency>
+
+        <!-- 运行时实现，不参与编译 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- ==================== Dubbo 扩展 ==================== -->
+
+        <!--
+          ErrorCodeFilter 实现 org.apache.dubbo.rpc.Filter，编译期需要 Dubbo 类。
+          provided：不传递给消费方，避免把 Dubbo 及 JUnit 传递依赖拖进不需要 Dubbo 的服务。
+          各 Dubbo 服务自行引入 dubbo-spring-boot-starter 并做 JUnit exclusion。
+        -->
+        <dependency>
+            <groupId>org.apache.dubbo</groupId>
+            <artifactId>dubbo</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- ==================== Lombok ==================== -->
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
-            <optional>true</optional>
+            <scope>provided</scope>
         </dependency>
+
+        <!-- ==================== 测试 ==================== -->
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -52,19 +98,12 @@
 
     <build>
         <plugins>
+            <!-- 公共库不发布 fat jar，仅作为依赖 jar 发布 -->
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <release>21</release>
-                    <parameters>true</parameters>
-                    <!-- 本模块只有 lombok 一个注解处理器，无需 MapStruct 的分阶段拆分 -->
-                    <annotationProcessorPaths>
-                        <path>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok</artifactId>
-                        </path>
-                    </annotationProcessorPaths>
+                    <skip>true</skip>
                 </configuration>
             </plugin>
         </plugins>

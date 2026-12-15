@@ -1,5 +1,6 @@
 package com.juny.coremall.user.api.dto.response;
 
+import java.io.Serializable;
 
 import java.time.LocalDateTime;
 
@@ -18,4 +19,4 @@ public record AddressResponse(
         String tag,
         Boolean isDefault,
         LocalDateTime createdAt
-) {}
+) implements Serializable {}

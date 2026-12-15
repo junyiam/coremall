@@ -1,5 +1,6 @@
 package com.juny.coremall.user.api.dto.request;
 
+import java.io.Serializable;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -11,4 +12,4 @@ import jakarta.validation.constraints.Positive;
 public record DeleteAddressRequest(
         @NotNull @Positive Long customerId,
         @NotNull @Positive Long addressId
-) {}
+) implements Serializable {}

@@ -1,5 +1,6 @@
 package com.juny.coremall.user.api.dto.request;
 
+import java.io.Serializable;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -19,4 +20,4 @@ public record ChangePasswordRequest(
         @NotBlank
         @Size(min = 6, max = 64, message = "新密码长度必须在6～64之间")
         String newPassword
-) {}
+) implements Serializable {}

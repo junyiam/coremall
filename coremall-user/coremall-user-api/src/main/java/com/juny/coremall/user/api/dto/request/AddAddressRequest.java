@@ -1,5 +1,6 @@
 package com.juny.coremall.user.api.dto.request;
 
+import java.io.Serializable;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -19,5 +20,5 @@ public record AddAddressRequest(
         @NotBlank @Size(max = 256) String detail,
         @Size(max = 16) String tag,
         Boolean isDefault
-) {
+) implements Serializable {
 }

@@ -1,5 +1,6 @@
 package com.juny.coremall.user.api.dto.request;
 
+import java.io.Serializable;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
@@ -31,4 +32,4 @@ public record UpdateProfileRequest(
         Integer gender,
 
         LocalDate birthday
-) {}
+) implements Serializable {}
