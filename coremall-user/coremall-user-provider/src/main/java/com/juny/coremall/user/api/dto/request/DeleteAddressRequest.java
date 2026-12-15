@@ -1,0 +1,14 @@
+package com.juny.coremall.user.api.dto.request;
+
+
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+/**
+ *
+ * Created by jun.Y on 2026/12/15
+ */
+public record DeleteAddressRequest(
+        @NotNull @Positive Long customerId,
+        @NotNull @Positive Long addressId
+) {}

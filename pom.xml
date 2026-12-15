@@ -23,6 +23,7 @@
     <modules>
         <!-- 模块顺序仅为可读性，Maven 会按依赖关系自动排序 reactor -->
         <module>coremall-comm</module>
+        <module>coremall-user</module>
         <module>coremall-product</module>
         <module>coremall-bff</module>
         <module>coremall-auth</module>
@@ -60,6 +61,11 @@
             <dependency>
                 <groupId>com.juny.coremall</groupId>
                 <artifactId>coremall-product-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.juny.coremall</groupId>
+                <artifactId>coremall-user-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
