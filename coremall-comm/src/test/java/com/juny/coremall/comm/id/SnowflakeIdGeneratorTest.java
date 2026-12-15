@@ -1,4 +1,4 @@
-package com.juny.coremall.auth.infrastructure.id;
+package com.juny.coremall.comm.id;
 
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Snowflake ID generator unit tests.
- * Created by jun.Y on 2026/12/13
+ * 本类是雪花算法的唯一权威测试，auth/user 等模块通过依赖 coremall-comm 共享实现，
+ * 不再各自维护重复测试。
+ * Created by jun.Y on 2026/12/15
  */
 class SnowflakeIdGeneratorTest {
 

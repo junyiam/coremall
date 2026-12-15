@@ -2,8 +2,8 @@ package com.juny.coremall.auth.infrastructure.config;
 
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
-import com.juny.coremall.auth.infrastructure.id.SnowflakeIdGenerator;
-import com.juny.coremall.auth.infrastructure.id.WorkerIdResolver;
+import com.juny.coremall.comm.id.SnowflakeIdGenerator;
+import com.juny.coremall.comm.id.WorkerIdResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

@@ -2,12 +2,12 @@ package com.juny.coremall.user.application.service;
 
 
 import com.juny.coremall.comm.exception.BizException;
+import com.juny.coremall.comm.id.SnowflakeIdGenerator;
 import com.juny.coremall.user.api.dto.request.BindSocialRequest;
 import com.juny.coremall.user.api.dto.request.ChangePasswordRequest;
 import com.juny.coremall.user.api.dto.request.UnbindSocialRequest;
 import com.juny.coremall.user.api.dto.request.UpdateProfileRequest;
 import com.juny.coremall.user.exception.UserErrorCode;
-import com.juny.coremall.user.infrastructure.id.SnowflakeIdGenerator;
 import com.juny.coremall.user.infrastructure.persistence.po.AdminUserPO;
 import com.juny.coremall.user.infrastructure.persistence.po.CustomerPO;
 import com.juny.coremall.user.infrastructure.persistence.po.CustomerSocialPO;

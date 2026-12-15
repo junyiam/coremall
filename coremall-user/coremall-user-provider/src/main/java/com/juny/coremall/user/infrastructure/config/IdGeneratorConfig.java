@@ -2,7 +2,7 @@ package com.juny.coremall.user.infrastructure.config;
 
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
-import com.juny.coremall.user.infrastructure.id.SnowflakeIdGenerator;
+import com.juny.coremall.comm.id.SnowflakeIdGenerator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

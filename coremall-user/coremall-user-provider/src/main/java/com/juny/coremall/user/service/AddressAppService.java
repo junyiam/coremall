@@ -2,10 +2,10 @@ package com.juny.coremall.user.service;
 
 
 import com.juny.coremall.comm.exception.BizException;
+import com.juny.coremall.comm.id.SnowflakeIdGenerator;
 import com.juny.coremall.user.api.dto.request.AddAddressRequest;
 import com.juny.coremall.user.api.dto.response.AddressResponse;
 import com.juny.coremall.user.exception.UserErrorCode;
-import com.juny.coremall.user.infrastructure.id.SnowflakeIdGenerator;
 import com.juny.coremall.user.infrastructure.persistence.po.CustomerAddressPO;
 import com.juny.coremall.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
