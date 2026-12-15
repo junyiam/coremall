@@ -12,12 +12,24 @@ import com.juny.coremall.product.application.service.ProductQueryAppService;
 import com.juny.coremall.product.application.service.ProductUpdateAppService;
 import lombok.RequiredArgsConstructor;
 import org.apache.dubbo.config.annotation.DubboService;
+import org.apache.dubbo.config.annotation.Method;
 
 /**
  *
  * Created by jun.Y on 2026/12/10
  */
-@DubboService(version = "1.0.0")
+// 类级默认：写操作 3000ms、不重试；两个查询方法用 @Method 覆盖为 1000ms 且允许一次重试。
+// @Method 不支持 cluster 属性，类级不强制 failfast：写操作 retries=0 只发起一次调用，
+// 消费方仍可通过 @DubboReference 显式指定 cluster（bff-admin 即如此配置）。
+@DubboService(
+        version = "1.0.0",
+        timeout = 3000,
+        retries = 0,
+        methods = {
+                @Method(name = "getProduct", timeout = 1000, retries = 1),
+                @Method(name = "listProducts", timeout = 1000, retries = 1)
+        }
+)
 @RequiredArgsConstructor
 public class ProductApiFacade implements ProductApi {
 

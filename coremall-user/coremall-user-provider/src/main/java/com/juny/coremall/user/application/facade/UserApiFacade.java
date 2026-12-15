@@ -20,6 +20,7 @@ import com.juny.coremall.user.service.LoginUserQueryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboService;
+import org.apache.dubbo.config.annotation.Method;
 import org.slf4j.MDC;
 
 import java.util.function.Supplier;
@@ -30,7 +31,27 @@ import java.util.function.Supplier;
  * 业务规则在 LoginUserQueryService / UserProfileAppService / AddressAppService 中。
  * Created by jun.Y on 2026/12/15
  */
-@DubboService(version = "1.0.0")
+// 类级默认：1000ms、不重试（retries=0 在 failover 下同样只发起一次调用，
+// 与 failfast 等效；消费方仍可用 @DubboReference 显式指定 cluster）。
+// @Method 不支持 cluster 属性，故不在类级强制 cluster=failfast，
+// 以保证两个查询方法的 retries=1 在默认 failover 下真正生效。
+@DubboService(
+        version = "1.0.0",
+        timeout = 1000,
+        retries = 0,
+        methods = {
+                // 读操作幂等，允许一次重试（超时沿用类级 1000ms）
+                @Method(name = "getUser", retries = 1),
+                @Method(name = "listAddresses", retries = 1),
+                // 写操作放宽到 2000ms，仍不重试
+                @Method(name = "updateProfile", timeout = 2000),
+                @Method(name = "changePassword", timeout = 2000),
+                @Method(name = "bindSocial", timeout = 2000),
+                @Method(name = "unbindSocial", timeout = 2000),
+                @Method(name = "addAddress", timeout = 2000),
+                @Method(name = "deleteAddress", timeout = 2000)
+        }
+)
 @RequiredArgsConstructor
 @Slf4j
 public class UserApiFacade implements UserApi {
@@ -61,8 +82,8 @@ public class UserApiFacade implements UserApi {
 
     @Override
     public void recordLoginSuccess(RecordLoginSuccessRequest request) {
-        requireRequest(request, "recordingLoginSuccess");
-        execute("recordingLoginSuccess", request.userId(), () -> {
+        requireRequest(request, "recordLoginSuccess");
+        execute("recordLoginSuccess", request.userId(), () -> {
             loginUserQueryService.recordLoginSuccess(request.userId(), request.clientIp());
             return null;
         });

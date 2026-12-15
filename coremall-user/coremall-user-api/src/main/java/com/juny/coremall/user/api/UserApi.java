@@ -2,7 +2,6 @@ package com.juny.coremall.user.api;
 
 import com.juny.coremall.user.api.dto.request.*;
 import com.juny.coremall.user.api.dto.response.*;
-import org.apache.dubbo.config.annotation.DubboService;
 
 /**
  * 用户中心 Dubbo 契约。
@@ -17,6 +16,11 @@ import org.apache.dubbo.config.annotation.DubboService;
  * Dubbo attachment 透传错误码。
  *
  * <p><b>版本策略</b>：接口不兼容变更时递增 {@code version}。当前为 1.0.0。
+ *
+ * <p><b>治理参数</b>：timeout/retries 等方法级配置统一声明在实现类
+ * {@code UserApiFacade} 的 {@code @DubboService(methods = @Method(...))} 上。
+ * 接口方法上不放 Dubbo 注解——{@code @DubboService} 只在实现类上被 Dubbo 扫描，
+ * 标注在接口方法上的同名注解不会生效。
  */
 public interface UserApi {
 
@@ -35,7 +39,6 @@ public interface UserApi {
      * <p>超时 1000ms、不重试：登录是用户等待的关键路径，应快速失败；
      * 重试会在失败时放大认证服务的延迟。
      */
-    @DubboService(version = "1.0.0", timeout = 1000, retries = 0, cluster = "failfast")
     LoginUserResponse getUserForLogin(GetLoginUserRequest request);
 
     /**
@@ -46,7 +49,6 @@ public interface UserApi {
      *
      * <p>写操作不重试：重复回写会多算失败次数，导致提前锁定。
      */
-    @DubboService(version = "1.0.0", timeout = 1000, retries = 0, cluster = "failfast")
     void recordLoginFailure(RecordLoginFailureRequest request);
 
     /**
@@ -56,7 +58,6 @@ public interface UserApi {
      *
      * <p>写操作不重试：重复回写会重复更新最后登录时间，但不会造成状态错误。
      */
-    @DubboService(version = "1.0.0", timeout = 1000, retries = 0, cluster = "failfast")
     void recordLoginSuccess(RecordLoginSuccessRequest request);
 
     // ==================== 用户资料 ====================
@@ -72,7 +73,6 @@ public interface UserApi {
      *
      * <p>查询操作允许一次重试：读操作幂等，重试可提高可用性。
      */
-    @DubboService(version = "1.0.0", timeout = 1000, retries = 1)
     UserDetailResponse getUser(GetUserRequest request);
 
     /**
@@ -85,7 +85,6 @@ public interface UserApi {
      * <p>用户不存在抛 {@code BizException(USER_NOT_FOUND)}；
      * 账号禁用抛 {@code BizException(USER_DISABLED)}。
      */
-    @DubboService(version = "1.0.0", timeout = 2000, retries = 0, cluster = "failfast")
     void updateProfile(UpdateProfileRequest request);
 
     /**
@@ -98,7 +97,6 @@ public interface UserApi {
      * <p>原密码错误抛 {@code BizException(OLD_PASSWORD_ERROR)}；
      * 用户不存在抛 {@code BizException(USER_NOT_FOUND)}。
      */
-    @DubboService(version = "1.0.0", timeout = 2000, retries = 0, cluster = "failfast")
     void changePassword(ChangePasswordRequest request);
 
     // ==================== 社交绑定 ====================
@@ -110,13 +108,11 @@ public interface UserApi {
      * 消费者绑定，均抛 {@code BizException(SOCIAL_ALREADY_BOUND)}。
      * 消费者不存在抛 {@code BizException(CUSTOMER_NOT_FOUND)}。
      */
-    @DubboService(version = "1.0.0", timeout = 2000, retries = 0, cluster = "failfast")
     void bindSocial(BindSocialRequest request);
 
     /**
      * 解绑第三方登录。未绑定时抛 {@code BizException(SOCIAL_NOT_BOUND)}。
      */
-    @DubboService(version = "1.0.0", timeout = 2000, retries = 0, cluster = "failfast")
     void unbindSocial(UnbindSocialRequest request);
 
     // ==================== 收货地址 ====================
@@ -128,7 +124,6 @@ public interface UserApi {
      *
      * <p>查询操作允许一次重试。
      */
-    @DubboService(version = "1.0.0", timeout = 1000, retries = 1)
     AddressPageResponse listAddresses(ListAddressRequest request);
 
     /**
@@ -137,13 +132,11 @@ public interface UserApi {
      * <p>地址数量达到上限（20 条）抛 {@code BizException(ADDRESS_LIMIT_EXCEEDED)}。
      * 设为默认地址或第一条地址时，自动清除该用户的其他默认地址。
      */
-    @DubboService(version = "1.0.0", timeout = 2000, retries = 0, cluster = "failfast")
     AddressResponse addAddress(AddAddressRequest request);
 
     /**
      * 删除收货地址。地址不存在或不属于该消费者时，删除影响行数为 0，静默成功
      * （幂等删除）。
      */
-    @DubboService(version = "1.0.0", timeout = 2000, retries = 0, cluster = "failfast")
     void deleteAddress(DeleteAddressRequest request);
 }
