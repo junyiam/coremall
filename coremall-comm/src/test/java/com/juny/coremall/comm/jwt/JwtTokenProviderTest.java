@@ -1,4 +1,4 @@
-package com.juny.coremall.auth.jwt;
+package com.juny.coremall.comm.jwt;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * JWT signing unit tests.
+ * JWT 签发与验签单元测试（coremall-comm 公共实现）。
  * Created by jun.Y on 2026/12/13
  */
 class JwtTokenProviderTest {
@@ -55,5 +55,20 @@ class JwtTokenProviderTest {
     void rejectNullSecret() {
         assertThrows(IllegalStateException.class,
                 () -> new JwtTokenProvider(null, "mall-auth", 120));
+    }
+
+    @Test
+    void verifierAcceptsTokenFromProviderAndRejectsWrongIssuer() {
+        JwtTokenProvider provider = new JwtTokenProvider(SECRET, "mall-auth", 120);
+        JwtVerifier verifier = new JwtVerifier(SECRET, "mall-auth");
+
+        String token = provider.generate(1L, "admin", List.of("product:VIEW"));
+
+        Claims claims = verifier.verify(token);
+        assertEquals("mall-auth", claims.getIssuer());
+        assertEquals(1L, ((Number) claims.get("userId")).longValue());
+
+        assertThrows(Exception.class,
+                () -> new JwtVerifier(SECRET, "other-issuer").verify(token));
     }
 }

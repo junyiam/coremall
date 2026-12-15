@@ -40,6 +40,9 @@ coremall:
     jwt-secret: ${JWT_SECRET}
     jwt-issuer: mall-auth
     jwt-expiration-minutes: 120
+    # 开启签发侧 JwtTokenProvider 自动装配（验签侧只需 jwt-secret 即可）
+    jwt:
+      enabled: true
   id:
     worker-id: ${WORKER_ID:0}
 

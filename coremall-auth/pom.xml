@@ -40,21 +40,7 @@
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
-        <!-- JJWT：签发与解析 JWT -->
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-impl</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-jackson</artifactId>
-            <scope>runtime</scope>
-        </dependency>
+        <!-- JJWT 由 coremall-comm 传递引入，auth 只使用公共 JwtTokenProvider -->
 
         <!-- MyBatis-Plus：用户表、权限表、登录日志 -->
         <dependency>

@@ -14,6 +14,9 @@ COPY coremall-product/coremall-product-provider/pom.xml coremall-product/coremal
 COPY coremall-bff/pom.xml coremall-bff/
 COPY coremall-bff/coremall-bff-admin/pom.xml coremall-bff/coremall-bff-admin/
 COPY coremall-auth/pom.xml coremall-auth/
+COPY coremall-user/pom.xml coremall-user/
+COPY coremall-user/coremall-user-api/pom.xml coremall-user/coremall-user-api/
+COPY coremall-user/coremall-user-provider/pom.xml coremall-user/coremall-user-provider/
 
 # 国内构建走阿里云 Maven 镜像，避免直连 Central 过慢
 COPY docker/maven-settings.xml /usr/share/maven/conf/settings.xml

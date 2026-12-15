@@ -2,6 +2,7 @@ package com.juny.coremall.bff.admin.security;
 
 
 import com.juny.coremall.comm.auth.AuthConstants;
+import com.juny.coremall.comm.jwt.JwtVerifier;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

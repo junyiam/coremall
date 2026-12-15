@@ -1,11 +1,9 @@
-package com.juny.coremall.auth.jwt;
+package com.juny.coremall.comm.jwt;
 
 
 import com.juny.coremall.comm.auth.AuthConstants;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -16,25 +14,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * JWT 签发
+ * JWT 签发（HS256）。
+ * <p>
+ * 纯组件，不绑定 Spring 注解；bean 由 {@code JwtAutoConfiguration} 统一注册，
+ * 单元测试可直接 new。
  * Created by jun.Y on 2026/12/13
  */
-@Component
 public class JwtTokenProvider {
 
     private final SecretKey key;
     private final String issuer;
     private final Duration ttl;
 
-    public JwtTokenProvider(
-            @Value("${coremall.auth.jwt-secret}") String secret,
-            @Value("${coremall.auth.jwt-issuer:auth-service}") String issuer,
-            @Value("${coremall.auth.jwt-expiration-minutes:120}") long expirationMinutes
-    ) {
+    public JwtTokenProvider(String secret, String issuer, long expirationMinutes) {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException(
-                    "JWT secret must be at least 32 bytes for HS256"
-            );
+                    "JWT secret must be at least 32 bytes for HS256");
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.issuer = issuer;

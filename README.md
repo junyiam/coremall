@@ -50,6 +50,9 @@ coremall/                          聚合根 pom，统一依赖版本管理
 │   │                              CommonErrorCode、ErrorCategory 错误分类
 │   ├── auth/                      AuthConstants：JWT claims、userType、HTTP Header、
 │   │                              Dubbo attachment、MDC 键名等跨服务契约常量
+│   ├── jwt/                       JwtTokenProvider（签发）、JwtVerifier（验签）公共实现
+│   ├── autoconfigure/             JwtProperties、JwtAutoConfiguration（按条件装配 JWT bean）
+│   ├── id/                        雪花 ID 生成器、workerId 解析与时钟回拨异常
 │   └── exception/                 BizException（业务异常）、SystemException（系统异常）
 ├── coremall-product/              商品域父工程
 │   ├── coremall-product-api/      Dubbo 契约包：ProductApi 接口、请求/响应 DTO、
@@ -58,8 +61,9 @@ coremall/                          聚合根 pom，统一依赖版本管理
 ├── coremall-bff/
 │   └── coremall-bff-admin/        管理端 BFF（端口 9801）：JWT/RBAC 鉴权、审计切面、
 │                                  通过 Dubbo 调用商品域服务的 HTTP 聚合层
-│       ├── security/              JwtVerifier、JwtAuthenticationFilter、AdminSecurityConfig、
+│       ├── security/              JwtAuthenticationFilter、AdminSecurityConfig、
 │       │                          BffPermissionEvaluator、JwtUser、CurrentUserResolver
+│       │                          （JwtVerifier 由 coremall-comm 提供）
 │       ├── audit/                 @AuditLog 注解与 AuditLogAspect 审计切面
 │       ├── client/                ProductApiClient：Dubbo 消费与操作人 attachment 透传
 │       └── controller/            管理端 HTTP 接口，@PreAuthorize 方法级权限控制
@@ -138,8 +142,10 @@ ProductApiFacade ──► AppService（用例编排）
 **登录与签发（coremall-auth，端口 8084）**
 
 1. `POST /api/auth/admin/login` 校验账号状态、失败锁定策略与 BCrypt（strength 12）密码；
-2. 聚合 RBAC 权限点（如 `product:CREATE`），由 `JwtTokenProvider` 签发 HS256 JWT，claims 含 `userId`、`userName`、`userType=ADMIN`、`permissions`，issuer 固定 `mall-auth`，默认有效期 120 分钟；
+2. 聚合 RBAC 权限点（如 `product:CREATE`），由 `coremall-comm` 的 `JwtTokenProvider` 签发 HS256 JWT，claims 含 `userId`、`userName`、`userType=ADMIN`、`permissions`，issuer 固定 `mall-auth`，默认有效期 120 分钟；
 3. 签名密钥来自 `coremall.auth.jwt-secret`，**bff-admin 必须配置完全相同的密钥与 issuer**，否则验签失败。
+
+`JwtAutoConfiguration` 在存在 `coremall.auth.jwt-secret` 时自动注册 `JwtVerifier`；签发侧（auth）还需设置 `coremall.auth.jwt.enabled=true` 才注册 `JwtTokenProvider`。不需要 JWT 的服务（如 product-provider）不配置密钥，不会创建相关 bean。
 
 **验签与授权（coremall-bff-admin，端口 9801）**
 
