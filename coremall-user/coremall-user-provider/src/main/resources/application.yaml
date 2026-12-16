@@ -24,6 +24,11 @@ dubbo:
   application:
     name: ${spring.application.name}
     manual-register: true
+    # QoS 配置属于 application 级，前缀必须是 dubbo.application.qos-*；
+    # 写成 dubbo.qos.* 不会生效（会回退到默认端口 22222）
+    qos-enable: true
+    qos-port: 22225
+    qos-accept-foreign-ip: false
   protocol:
     name: tri
     port: 50053
@@ -39,10 +44,6 @@ dubbo:
     password: ${NACOS_PASSWORD:nacos}
   provider:
     delay: -1
-  qos:
-    enable: true
-    port: 22225
-    accept-foreign-ip: false
 
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
