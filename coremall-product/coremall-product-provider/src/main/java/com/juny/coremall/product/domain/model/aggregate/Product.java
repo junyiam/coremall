@@ -174,6 +174,7 @@ public class Product {
             throw new PriceMismatchException("上架前所有 SKU 必须设置有效价格");
         }
         this.status = ProductStatus.ON_SHELF;
+        this.skus.forEach(Sku::markOnShelf);
         this.updatedAt = LocalDateTime.now();
     }
 
@@ -186,6 +187,7 @@ public class Product {
                     "商品当前状态[" + status + "]不允许下架，仅 ON_SHELF 可下架");
         }
         this.status = ProductStatus.OFF_SHELF;
+        this.skus.forEach(Sku::markOffShelf);
         this.updatedAt = LocalDateTime.now();
     }
 

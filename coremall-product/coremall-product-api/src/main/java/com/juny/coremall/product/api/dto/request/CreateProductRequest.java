@@ -20,8 +20,8 @@ public record CreateProductRequest(
         @Positive
         Long categoryId,
 
-        @Size(max = 64)
-        String brandName,
+        @Positive(message = "品牌ID必须为正数")
+        Long brandId,
 
         @NotEmpty(message = "SKU列表不能为空")
         @Size(max = 200)

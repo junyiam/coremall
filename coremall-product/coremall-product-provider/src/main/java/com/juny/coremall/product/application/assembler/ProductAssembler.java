@@ -21,13 +21,13 @@ public interface ProductAssembler {
     ProductAssembler INSTANCE = Mappers.getMapper(ProductAssembler.class);
 
     @Mapping(target = "productId", source = "id.value")
-    @Mapping(target = "categoryId", ignore = true)
     @Mapping(target = "categoryPath", source = "categoryPath.value")
     @Mapping(target = "status", source = "status")
     ProductDetailResponse toDetailResponse(Product product);
 
     @Mapping(target = "skuId", source = "id")
     @Mapping(target = "price", source = "price.amount")
+    @Mapping(target = "marketPrice", source = "marketPrice.amount")
     SkuDetailResponse toSkuResponse(Sku sku);
 
     List<SkuDetailResponse> toSkuResponses(List<Sku> skus);

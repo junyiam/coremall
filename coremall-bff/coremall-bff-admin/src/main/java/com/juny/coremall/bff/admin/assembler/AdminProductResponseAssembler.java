@@ -40,6 +40,7 @@ public class AdminProductResponseAssembler {
 
     private AdminSkuVO toSkuVO(SkuDetailResponse sku) {
         return new AdminSkuVO(sku.skuId(), sku.skuName(), sku.price(),
+                sku.marketPrice(), sku.skuImage(),
                 sku.attributes(), sku.status());
     }
 }

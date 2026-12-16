@@ -4,6 +4,7 @@ package com.juny.coremall.product.application.service;
 import com.juny.coremall.comm.exception.BizException;
 import com.juny.coremall.product.api.dto.comm.BrandDTO;
 import com.juny.coremall.product.api.dto.comm.CategoryDTO;
+import com.juny.coremall.product.api.dto.comm.SkuDTO;
 import com.juny.coremall.product.api.dto.response.ProductDetailResponse;
 import com.juny.coremall.product.api.enums.ProductErrorCode;
 import com.juny.coremall.product.application.assembler.ProductAssembler;
@@ -24,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -70,12 +72,24 @@ public class ProductUpdateAppService {
         // 4. 基础信息更新（null 字段表示不修改）
         product.updateBasicInfo(cmd.productName(), brandName);
 
-        // 5. SKU 全量替换（在售状态由聚合根拒绝）
+        // 5. SKU 全量替换（在售状态由聚合根拒绝），生成新 skuCode，避免 sku_code 唯一索引冲突
         if (cmd.skus() != null) {
-            List<Sku> newSkus = cmd.skus().stream()
-                    .map(s -> Sku.create(s.skuName(), Money.of(s.price()),
-                            s.attributes(), idGen.nextId()))
-                    .toList();
+            String productNo = product.getProductNo();
+            List<Sku> newSkus = new ArrayList<>(cmd.skus().size());
+            for (SkuDTO s : cmd.skus()) {
+                Long skuId = idGen.nextId();
+                String skuCode = generateSkuCode(productNo, skuId);
+                Money marketPrice = s.marketPrice() == null
+                        ? null : Money.of(s.marketPrice());
+                newSkus.add(Sku.create(
+                        s.skuName(),
+                        Money.of(s.price()),
+                        marketPrice,
+                        s.skuImage(),
+                        s.attributes(),
+                        skuId,
+                        skuCode));
+            }
             product.updateSkus(newSkus);
         }
 
@@ -87,5 +101,10 @@ public class ProductUpdateAppService {
         eventPublisher.publishProductUpdated(product.getId().value());
 
         return ProductAssembler.INSTANCE.toDetailResponse(product);
+    }
+
+    private String generateSkuCode(String productNo, Long skuId) {
+        long suffix = Math.abs(skuId % 1_000_000L);
+        return productNo + "-" + String.format("%06d", suffix);
     }
 }

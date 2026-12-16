@@ -20,6 +20,13 @@ public record AdminSkuRequest(
         @Digits(integer = 16, fraction = 2)
         BigDecimal price,
 
+        @DecimalMin(value = "0.01", message = "划线价必须大于0")
+        @Digits(integer = 16, fraction = 2, message = "划线价格式不合法")
+        BigDecimal marketPrice,
+
+        @Size(max = 512, message = "SKU图片URL不能超过512字符")
+        String skuImage,
+
         @Size(max = 20)
         Map<String, String> attributes
 ) {

@@ -12,6 +12,8 @@ public record SkuDetailResponse(
         Long skuId,
         String skuName,
         BigDecimal price,
+        BigDecimal marketPrice,
+        String skuImage,
         Map<String, String> attributes,
         String status
 ) implements Serializable {

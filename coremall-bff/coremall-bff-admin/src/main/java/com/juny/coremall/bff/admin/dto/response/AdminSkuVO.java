@@ -12,6 +12,8 @@ public record AdminSkuVO(
         Long skuId,
         String skuName,
         BigDecimal price,
+        BigDecimal marketPrice,
+        String skuImage,
         Map<String, String> attributes,
         String status
 ) {}

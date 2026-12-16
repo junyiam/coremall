@@ -5,6 +5,7 @@ import com.juny.coremall.comm.exception.BizException;
 import com.juny.coremall.comm.exception.SystemException;
 import com.juny.coremall.product.api.dto.comm.BrandDTO;
 import com.juny.coremall.product.api.dto.comm.CategoryDTO;
+import com.juny.coremall.product.api.dto.comm.SkuDTO;
 import com.juny.coremall.product.api.dto.response.ProductDetailResponse;
 import com.juny.coremall.product.api.enums.ProductErrorCode;
 import com.juny.coremall.product.application.assembler.ProductAssembler;
@@ -27,6 +28,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -64,42 +66,88 @@ public class ProductCreateAppService {
             brandName = brand.brandName();
         }
 
-        // 3. 构建 SKU 实体，每个 SKU 分配独立的雪花 ID
-        List<Sku> skus = cmd.skus().stream()
-                .map(s -> Sku.create(s.skuName(), Money.of(s.price()),
-                        s.attributes(), idGen.nextId()))
-                .toList();
+        // 3. 生成商品编码， 用于 SKU 编码前缀
+        String productNo = noGen.nextProductNo();
 
-        // 4. 构建聚合根，初始状态 DRAFT, product_no 本地生成
+        // 4. 构建 SKU 实体，每个 SKU 分配独立的雪花 ID，skuCode = {productNo}-{skuId 后6位}
+        List<Sku> skus = new ArrayList<>(cmd.skus().size());
+        for (SkuDTO s : cmd.skus()) {
+            Long skuId = idGen.nextId();
+            String skuCode = generateSkuCode(productNo, skuId);
+            Money marketPrice = s.marketPrice() == null
+                    ? null : Money.of(s.marketPrice());
+            skus.add(Sku.create(
+                    s.skuName(),
+                    Money.of(s.price()),
+                    marketPrice,
+                    s.skuImage(),
+                    s.attributes(),
+                    skuId,
+                    skuCode
+            ));
+        }
+
+        // 5. 构建聚合根，初始状态 DRAFT, product_no 本地生成
         Product product = Product.create(cmd.productName(),
                 cmd.categoryId(),
                 CategoryPath.of(category.categoryPath()),
                 brandName,
                 skus,
-                noGen.nextProductNo()
+                productNo
         );
         product.assignId(new ProductId(idGen.nextId()));
 
-        // 5. 落库：product_no 唯一索引冲突时重新生成编码并重试一次
+        // 6. 落库：product_no 唯一索引冲突时重新生成编码并重试一次
         try {
             productRepository.save(product);
         } catch (DuplicateKeyException e) {
             log.warn("product_no conflict, regenerate and retry once. productNod={}",
                     product.getProductNo());
+            String newProductNo = noGen.nextProductNo();
+            product.regenerateProductNo(newProductNo);
+            // 重新生成 Sku 编码以匹配新的 productNo
+            List<Sku> regenerated = new ArrayList<>(skus.size());
+            for (Sku old : skus) {
+                Long newSkuId = idGen.nextId();
+                regenerated.add(Sku.create(
+                        old.getSkuName(),
+                        old.getPrice(),
+                        old.getMarketPrice(),
+                        old.getSkuImage(),
+                        old.getAttributes(),
+                        newSkuId,
+                        generateSkuCode(newProductNo, newSkuId)
+                ));
+            }
+            Product retryProduct = Product.reconstitute(
+                    product.getId(), newProductNo, product.getProductName(),
+                    product.getCategoryId(), product.getCategoryPath(),
+                    product.getBrandName(), product.getStatus(),
+                    regenerated, product.getCreatedAt(), product.getUpdatedAt());
             try {
-                productRepository.save(product);
+                productRepository.save(retryProduct);
             } catch (DuplicateKeyException retryEx) {
                 log.error("product_no conflict persists after retry. productNo={}",
-                        product.getProductNo(), retryEx);
-                throw new SystemException(ProductErrorCode.PRODUCT_ID_GENERATE_FAILED);
+                        newProductNo, retryEx);
+                throw new SystemException(ProductErrorCode.PRODUCT_ID_GENERATE_FAILED, retryEx);
             }
         }
 
-        // 6. 缓存失效与事件发布（事务提交后由监听器执行）
+        // 7. 缓存失效与事件发布（事务提交后由监听器执行）
         cacheRepository.evict(product.getId().value());
         eventPublisher.publishProductCreated(product.getId().value());
 
-        // 7. 返回契约响应
+        // 8. 返回契约响应
         return ProductAssembler.INSTANCE.toDetailResponse(product);
+    }
+
+    /**
+     * 生成 SKU 编码：{productNo}-{skuId 后 6 位}。
+     * 用 skuId 后 6 位保证每次生成的编码唯一，
+     * 避免全量替换时重复 skuCode 触发 uk_sku_code 冲突。
+     */
+    private String generateSkuCode(String productNo, Long skuId) {
+        long suffix = Math.abs(skuId % 1_1000_1000L);
+        return productNo + "-" + String.format("%06d", suffix);
     }
 }

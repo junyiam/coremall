@@ -22,8 +22,11 @@ public record UpdateProductRequest(
         @Size(max = 128, message = "商品名称不能超过128字符")
         String productName,
 
-        @Size(max = 64, message = "品牌名称不能超过64字符")
-        String brandName,
+        @Positive(message = "类目ID必须为正数")
+        Long categoryId,
+
+        @Positive(message = "品牌ID必须为正数")
+        Long brandId,
 
         @Size(max = 200, message = "单次最多更新200个SKU")
         @Valid

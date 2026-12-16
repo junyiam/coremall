@@ -28,7 +28,7 @@ public class SkuPO {
     private String status;
     @Version
     private Integer version;
-    @TableLogic
+    @TableLogic(value = "0", delval = "1")
     private Integer deleted;
     private LocalDateTime createdAt;
     private LocalDateTime updateAt;
