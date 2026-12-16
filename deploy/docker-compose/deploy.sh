@@ -259,7 +259,16 @@ calc_hash() {
             find "$dir" -type f -not -path "*/target/*" -not -path "*/src/test/*" | sort)
     done
 
-    sha256sum "${files[@]}" | sha256sum | awk '{print $1}'
+    # 宿主端口覆盖属于部署配置，变化时也必须重建容器；仅影响 Compose，
+    # 但纳入同一个哈希可保证“配置变化即重新部署”的判断简单一致。
+    {
+        sha256sum "${files[@]}"
+        printf 'PORT_OVERRIDES product=%s user=%s auth=%s bff=%s\n' \
+            "${PRODUCT_HTTP_PORT:-}:${PRODUCT_DUBBO_PORT:-}" \
+            "${USER_HTTP_PORT:-}:${USER_DUBBO_PORT:-}" \
+            "${AUTH_HTTP_PORT:-}" \
+            "${BFF_HTTP_PORT:-}"
+    } | sha256sum | awk '{print $1}'
 }
 
 cd "$REPO_ROOT"
