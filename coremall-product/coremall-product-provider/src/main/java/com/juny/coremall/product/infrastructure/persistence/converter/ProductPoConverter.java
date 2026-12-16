@@ -42,6 +42,7 @@ public interface ProductPoConverter {
                 new ProductId(po.getId()),
                 po.getProductNo(),
                 po.getProductName(),
+                po.getCategoryId(),
                 CategoryPath.of(po.getCategoryPath()),
                 po.getBrandName(),
                 ProductStatus.valueOf(po.getStatus()),

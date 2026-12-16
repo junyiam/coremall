@@ -72,6 +72,7 @@ public class ProductCreateAppService {
 
         // 4. 构建聚合根，初始状态 DRAFT, product_no 本地生成
         Product product = Product.create(cmd.productName(),
+                cmd.categoryId(),
                 CategoryPath.of(category.categoryPath()),
                 brandName,
                 skus,

@@ -23,6 +23,8 @@ public class Product {
     private ProductId id;
     private String productNo;
     private String productName;
+    /** 叶子类目 ID，落库 t_product.category_id（NOT NULL） */
+    private Long categoryId;
     private CategoryPath categoryPath;
     private String brandName;
     private ProductStatus status;
@@ -36,10 +38,13 @@ public class Product {
      * 创建商品，初始状态 DRAFT。
      * productId 和 productNo 由调用方生成后传入，聚合根不依赖 ID 生成器。
      */
-    public static Product create(String productName, CategoryPath categoryPath,
+    public static Product create(String productName, Long categoryId, CategoryPath categoryPath,
                                  String brandName, List<Sku> skus, String productNo) {
         if (productName == null || productName.isBlank()) {
             throw new ProductDomainException("商品名称不能为空");
+        }
+        if (categoryId == null) {
+            throw new ProductDomainException("类目ID不能为空");
         }
         if (categoryPath == null) {
             throw new ProductDomainException("类目路径不能为空");
@@ -50,6 +55,7 @@ public class Product {
         Product p = new Product();
         p.productNo = productNo;
         p.productName = productName;
+        p.categoryId = categoryId;
         p.categoryPath = categoryPath;
         p.brandName = brandName;
         p.status = ProductStatus.DRAFT;
@@ -64,13 +70,14 @@ public class Product {
      * 不做业务校验，调用方负责保证数据完整性。
      */
     public static Product reconstitute(ProductId id, String productNo, String productName,
-                                       CategoryPath categoryPath, String brandName,
-                                       ProductStatus status, List<Sku> skus,
+                                       Long categoryId, CategoryPath categoryPath,
+                                       String brandName, ProductStatus status, List<Sku> skus,
                                        LocalDateTime createdAt, LocalDateTime updatedAt) {
         Product p = new Product();
         p.id = id;
         p.productNo = productNo;
         p.productName = productName;
+        p.categoryId = categoryId;
         p.categoryPath = categoryPath;
         p.brandName = brandName;
         p.status = status;
@@ -202,6 +209,8 @@ public class Product {
     public String getProductNo() {return productNo;}
 
     public String getProductName() {return productName;}
+
+    public Long getCategoryId() {return categoryId;}
 
     public CategoryPath getCategoryPath() {return categoryPath;}
 
