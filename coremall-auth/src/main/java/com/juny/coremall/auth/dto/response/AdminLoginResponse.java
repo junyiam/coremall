@@ -1,6 +1,7 @@
 package com.juny.coremall.auth.dto.response;
 
 
+import java.io.Serializable;
 import java.util.List;
 
 /**
@@ -15,4 +16,4 @@ public record AdminLoginResponse(
         String userName,
         String realName,
         List<String> permissions
-) {}
+) implements Serializable {}

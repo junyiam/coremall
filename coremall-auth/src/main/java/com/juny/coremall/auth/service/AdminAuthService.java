@@ -5,8 +5,6 @@ import com.juny.coremall.auth.client.UserApiClient;
 import com.juny.coremall.auth.dto.response.AdminLoginResponse;
 import com.juny.coremall.auth.dto.request.AdminLoginRequest;
 import com.juny.coremall.auth.exception.AuthErrorCode;
-import com.juny.coremall.auth.persistence.po.AdminUserPO;
-import com.juny.coremall.auth.repository.AdminUserRepository;
 import com.juny.coremall.comm.auth.AuthConstants;
 import com.juny.coremall.comm.exception.BizException;
 import com.juny.coremall.comm.jwt.JwtTokenProvider;
