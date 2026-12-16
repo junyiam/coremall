@@ -1,10 +1,10 @@
-package com.juny.coremall.auth.dto.reponse;
+package com.juny.coremall.auth.dto.response;
 
 
 import java.util.List;
 
 /**
- *
+ * 管理员登录响应。
  * Created by jun.Y on 2026/12/13
  */
 public record AdminLoginResponse(

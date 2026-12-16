@@ -146,8 +146,8 @@ fi
 
 # ==================== 5. 检查商品库建表脚本 ====================
 mkdir -p init-sql
-if [ ! -f init-sql/01-product-schema.sql ]; then
-    echo "WARN: init-sql/01-product-schema.sql 不存在，请从项目仓库复制商品库建表 SQL"
+if [ ! -f init-sql/05-product-schema.sql ]; then
+    echo "WARN: init-sql/05-product-schema.sql 不存在，请从项目仓库复制商品库建表 SQL"
 fi
 chmod 644 init-sql/*.sql 2>/dev/null || true
 chmod 644 nacos-init-sql/*.sql 2>/dev/null || true

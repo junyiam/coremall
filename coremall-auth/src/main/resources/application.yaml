@@ -4,7 +4,7 @@ server:
 
 spring:
   application:
-    name: mall-auth
+    name: coremall-auth
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   lifecycle:
@@ -12,7 +12,7 @@ spring:
 
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_user}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_auth}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
     username: ${MYSQL_USER:coremall_rw}
     password: ${MYSQL_PASSWORD:changeme_product}
     type: com.zaxxer.hikari.HikariDataSource
@@ -40,9 +40,6 @@ coremall:
     jwt-secret: ${JWT_SECRET}
     jwt-issuer: mall-auth
     jwt-expiration-minutes: 120
-    # 开启签发侧 JwtTokenProvider 自动装配（验签侧只需 jwt-secret 即可）
-    jwt:
-      enabled: true
   id:
     worker-id: ${WORKER_ID:0}
 

@@ -6,16 +6,14 @@ import com.juny.coremall.comm.exception.BizException;
 import com.juny.coremall.comm.exception.SystemException;
 import com.juny.coremall.user.api.UserApi;
 import com.juny.coremall.user.api.dto.request.*;
-import com.juny.coremall.user.api.dto.response.AddressPageResponse;
-import com.juny.coremall.user.api.dto.response.AddressResponse;
-import com.juny.coremall.user.api.dto.response.LoginUserResponse;
-import com.juny.coremall.user.api.dto.response.UserDetailResponse;
+import com.juny.coremall.user.api.dto.response.*;
 import com.juny.coremall.user.application.service.UserProfileAppService;
 import com.juny.coremall.user.exception.UserErrorCode;
 import com.juny.coremall.user.infrastructure.persistence.po.AdminUserPO;
 import com.juny.coremall.user.infrastructure.persistence.po.CustomerPO;
 import com.juny.coremall.user.repository.UserRepository;
 import com.juny.coremall.user.service.AddressAppService;
+import com.juny.coremall.user.service.AdminPermissionQueryService;
 import com.juny.coremall.user.service.LoginUserQueryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,6 +58,7 @@ public class UserApiFacade implements UserApi {
     private final UserProfileAppService userProfileAppService;
     private final AddressAppService addressAppService;
     private final UserRepository userRepository;
+    private final AdminPermissionQueryService adminPermissionQueryService;
 
     // ==================== 登录相关 ====================
 
@@ -87,6 +86,14 @@ public class UserApiFacade implements UserApi {
             loginUserQueryService.recordLoginSuccess(request.userId(), request.clientIp());
             return null;
         });
+    }
+
+    @Override
+    public AdminPermissionResponse getAdminPermissions(GetAdminPermissionRequest request) {
+        requireRequest(request, "getAdminPermissions");
+        return execute("getAdminPermissions", request.adminId(),
+                () -> new AdminPermissionResponse(
+                        adminPermissionQueryService.listPermissions(request.adminId())));
     }
 
     // ==================== 用户资料 ====================

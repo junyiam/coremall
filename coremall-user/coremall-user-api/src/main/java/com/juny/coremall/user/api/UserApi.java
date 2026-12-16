@@ -60,6 +60,19 @@ public interface UserApi {
      */
     void recordLoginSuccess(RecordLoginSuccessRequest request);
 
+    /**
+     * 查询管理员权限点集合
+     * <p>
+     * 通过 RBAC 四表 JOIN 查询：{@code t_admin_user_role -> t_admin_role ->
+     *     t_admin_role_permission -> t_admin_permission}。
+     * <p>
+     * 管理员不存在或没有任何角色时，返回空列表，不抛异常。
+     * <p>
+     * 查询操作允许一次重试：读操作幂等，重试可提高可用性。
+     * */
+     AdminPermissionResponse getAdminPermissions(GetAdminPermissionRequest request);
+
+
     // ==================== 用户资料 ====================
 
     /**

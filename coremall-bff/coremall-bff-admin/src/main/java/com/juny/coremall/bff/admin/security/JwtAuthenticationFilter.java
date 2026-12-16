@@ -2,7 +2,7 @@ package com.juny.coremall.bff.admin.security;
 
 
 import com.juny.coremall.comm.auth.AuthConstants;
-import com.juny.coremall.comm.jwt.JwtVerifier;
+import com.juny.coremall.comm.jwt.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -34,7 +34,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final JwtVerifier jwtVerifier;
+    private final JwtTokenProvider jwtTokenProvider;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -54,7 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private void authenticate(String token, HttpServletRequest request) {
         try {
-            Claims claims = jwtVerifier.verify(token);
+            Claims claims = jwtTokenProvider.verify(token);
 
             // 核心校验：只有 ADMIN 类型的 token 可以访问后台 BFF
             String userType = claims.get(AuthConstants.CLAIM_USER_TYPE, String.class);

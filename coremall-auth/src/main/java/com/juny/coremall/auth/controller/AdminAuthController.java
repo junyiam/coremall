@@ -1,8 +1,8 @@
 package com.juny.coremall.auth.controller;
 
 
-import com.juny.coremall.auth.dto.reponse.AdminLoginResponse;
-import com.juny.coremall.auth.dto.request.LoginRequest;
+import com.juny.coremall.auth.dto.response.AdminLoginResponse;
+import com.juny.coremall.auth.dto.request.AdminLoginRequest;
 import com.juny.coremall.auth.service.AdminAuthService;
 import com.juny.coremall.comm.api.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +25,7 @@ public class AdminAuthController {
     private final AdminAuthService adminAuthService;
 
     @PostMapping("/login")
-    public ApiResponse<AdminLoginResponse> login(@Valid @RequestBody LoginRequest request,
+    public ApiResponse<AdminLoginResponse> login(@Valid @RequestBody AdminLoginRequest request,
                                                  HttpServletRequest httpRequest) {
         String clientIp = resolveClientIp(httpRequest);
         String userAgent = httpRequest.getHeader("User-Agent");

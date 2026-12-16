@@ -50,7 +50,7 @@ coremall/                          聚合根 pom，统一依赖版本管理
 │   │                              CommonErrorCode、ErrorCategory 错误分类
 │   ├── auth/                      AuthConstants：JWT claims、userType、HTTP Header、
 │   │                              Dubbo attachment、MDC 键名等跨服务契约常量
-│   ├── jwt/                       JwtTokenProvider（签发）、JwtVerifier（验签）公共实现
+│   ├── jwt/                       JwtTokenProvider（签发+验签）、JwtProperties
 │   ├── autoconfigure/             JwtProperties、JwtAutoConfiguration（按条件装配 JWT bean）
 │   ├── id/                        雪花 ID 生成器、workerId 解析与时钟回拨异常
 │   └── exception/                 BizException（业务异常）、SystemException（系统异常）
@@ -63,7 +63,7 @@ coremall/                          聚合根 pom，统一依赖版本管理
 │                                  通过 Dubbo 调用商品域服务的 HTTP 聚合层
 │       ├── security/              JwtAuthenticationFilter、AdminSecurityConfig、
 │       │                          BffPermissionEvaluator、JwtUser、CurrentUserResolver
-│       │                          （JwtVerifier 由 coremall-comm 提供）
+│       │                          （验签由 coremall-comm 的 JwtTokenProvider 提供）
 │       ├── audit/                 @AuditLog 注解与 AuditLogAspect 审计切面
 │       ├── client/                ProductApiClient：Dubbo 消费与操作人 attachment 透传
 │       └── controller/            管理端 HTTP 接口，@PreAuthorize 方法级权限控制
@@ -133,7 +133,7 @@ ProductApiFacade ──► AppService（用例编排）
 
 - **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
 - **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler`（商品服务）、`AuthExceptionHandler`（认证服务）统一捕获转换，Controller/Facade 不写 try/catch。
-- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库表结构以 `deploy/docker-compose/init-sql/01-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表），用户库以 `02-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`03-user-data.sql` 提供超管与权限点种子数据。
+- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库表结构以 `deploy/docker-compose/init-sql/05-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表），用户库以 `01-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`02-user-data.sql` 提供超管与权限点种子数据。
 
 ### 2.5 认证与鉴权（JWT + RBAC）
 
@@ -145,14 +145,14 @@ ProductApiFacade ──► AppService（用例编排）
 2. 聚合 RBAC 权限点（如 `product:CREATE`），由 `coremall-comm` 的 `JwtTokenProvider` 签发 HS256 JWT，claims 含 `userId`、`userName`、`userType=ADMIN`、`permissions`，issuer 固定 `mall-auth`，默认有效期 120 分钟；
 3. 签名密钥来自 `coremall.auth.jwt-secret`，**bff-admin 必须配置完全相同的密钥与 issuer**，否则验签失败。
 
-`JwtAutoConfiguration` 在存在 `coremall.auth.jwt-secret` 时自动注册 `JwtVerifier`；签发侧（auth）还需设置 `coremall.auth.jwt.enabled=true` 才注册 `JwtTokenProvider`。不需要 JWT 的服务（如 product-provider）不配置密钥，不会创建相关 bean。
+`JwtAutoConfiguration` 在存在 `coremall.auth.jwt-secret` 时自动注册 `JwtTokenProvider`（同一实例同时提供签发与 `verify` 验签），auth 与 bff-admin 共用；不需要 JWT 的服务（如 product-provider）不配置密钥，不会创建该 bean。
 
 **验签与授权（coremall-bff-admin，端口 9801）**
 
 - `AdminSecurityConfig`：无状态会话、关闭 CSRF/表单登录，仅 `/health`、`/actuator/health`、`/actuator/info` 免认证，其余请求一律 `authenticated()`；未认证返回 401、权限不足返回 403，响应体均为 `ApiResponse` 错误信封；
 - `JwtAuthenticationFilter`：解析 `Authorization: Bearer <token>`，验签并强制 `userType=ADMIN`（CUSTOMER token 访问后台直接拒绝），通过后把权限点映射为 `GrantedAuthority` 写入 `SecurityContext`，操作人 ID 写入 MDC（键 `operatorId`）；
 - `BffPermissionEvaluator`：支撑 SpEL `hasPermission('product', 'CREATE')`，拼接为 `product:CREATE` 后与 token 权限点集合匹配。**必须通过 `MethodSecurityExpressionHandler` 显式注册**，否则 `@EnableMethodSecurity` 默认使用 `DenyAllPermissionEvaluator`，所有 `hasPermission` 恒为 false；
-- 控制器方法级权限：create/update/delete/detail/page 分别要求 `product:CREATE/UPDATE/DELETE/VIEW/VIEW`，权限点种子见 `03-user-data.sql`；
+- 控制器方法级权限：create/update/delete/detail/page 分别要求 `product:CREATE/UPDATE/DELETE/VIEW/VIEW`，权限点种子见 `02-user-data.sql`；
 - `@AuditLog` + `AuditLogAspect`：环绕切面记录模块、动作、操作人、成败、耗时与 traceId，当前落日志供采集，后续可替换为审计表/审计服务；
 - `ProductApiClient` 发起 Dubbo 调用时经 attachment 透传 `operator.id`/`operator.name`，并读取 Provider 回传的 `error.code` 透传下游业务错误码。
 
