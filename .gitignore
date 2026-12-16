@@ -46,3 +46,6 @@ docs/
 .env.*
 !.env.example
 deploy/docker-compose/secrets/
+
+### deploy state ###
+deploy/docker-compose/.deploy-state/

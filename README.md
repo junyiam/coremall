@@ -179,26 +179,43 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw verify
 ./mvnw -pl coremall-auth -am clean package
 ```
 
-### 3.3 启动中间件
+### 3.3 Docker Compose 一键部署（中间件 + 全部应用）
 
 ```bash
 cd deploy/docker-compose
 
-# 首次：生成 .env.dev、secrets、Nacos 建表脚本、broker.conf 与 Docker 网络
-./init.sh dev
+# 默认部署 dev 环境（等价 ./deploy.sh -e dev）
+./deploy.sh
 
-# 启动 10 个中间件容器（含 rocketmq-init / elasticsearch-setup 两个一次性初始化任务）
-docker compose --env-file .env.dev -f docker-compose.middleware.yml up -d
+# 部署 prod 环境，使用 .env.prod
+./deploy.sh -e prod
 
-# 健康检查，预期 7 通过 0 失败
-./healthcheck.sh dev
+# 同时启动可选的 Dubbo Admin
+./deploy.sh --with-admin
+
+# 全量健康检查：中间件 + product/user/auth/bff 四个应用
+./healthcheck.sh -e dev
 ```
 
-中间件清单：MySQL（同实例承载商品库 `mall_product` 与用户库 `mall_user`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana、Filebeat。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。Filebeat 挂载 `/var/lib/docker/containers` 与 docker.sock，采集所有容器的标准输出日志写入 Elasticsearch（索引 `filebeat-*`，按 `container.name` 区分服务），不暴露宿主端口。
+`deploy.sh` 已吸收原 `init.sh` 的职责：首次运行自动生成 `.env.<ENV>`、secrets、Nacos 建表脚本、RocketMQ broker 配置与 Docker 网络；已存在的 env 文件只补齐新增必填项，不覆盖原密码。中间件通过 Compose 收敛更新，应用按「模块源码 + 全部 POM + Dockerfile + 编排/env」的 SHA-256 增量部署：哈希未变化、镜像存在且容器运行中时跳过，否则重新构建并重建容器。部署状态保存在 `.deploy-state/`（已 gitignore）。
 
-### 3.4 启动应用服务
+中间件清单：MySQL（同实例承载 `mall_product`、`mall_user`、`mall_auth`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana、Filebeat。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。Filebeat 挂载 `/var/lib/docker/containers` 与 docker.sock，采集所有容器标准输出写入 Elasticsearch（索引 `filebeat-*`，按 `container.name` 区分服务），不暴露宿主端口。
 
-dev 为默认 profile（`SPRING_PROFILES_ACTIVE=dev`），连接本机映射端口的中间件，密码经环境变量注入。
+> MySQL 数据卷初始化后，`init-sql/` 不会自动重跑。新增库表（如 `mall_auth`）需手动导入对应 SQL，不能依赖重新执行 `deploy.sh`。
+
+### 3.4 本地 IDE / Maven 启动应用
+
+不使用容器部署应用时，可在 IDE 中启动，或按以下命令运行。dev 为默认 profile，中间件地址默认 localhost，密码经环境变量注入。
+
+用户中心（端口 8085）：
+
+```bash
+cd coremall-user/coremall-user-provider
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+MYSQL_PASSWORD=<.env.dev 中的 MYSQL_PASSWORD> \
+NACOS_PASSWORD=<.env.dev 中的 NACOS_PASSWORD> \
+../../../mvnw spring-boot:run
+```
 
 商品服务：
 
@@ -246,7 +263,11 @@ JWT_SECRET=<.env.dev 中的 JWT_SECRET，须与认证服务一致> \
 ```bash
 # Dubbo Admin：查看注册的 Dubbo 应用、接口方法签名、提供者实例与路由规则
 cd deploy/docker-compose
-docker compose --env-file .env.dev -f docker-compose.admin.yml up -d
+./deploy.sh --with-admin
+
+# 或仅启动控制台（不重新部署应用）
+docker compose --env-file .env.dev -f docker-compose.middleware.yml \
+  --profile admin up -d dubbo-admin
 ```
 
 ### 3.6 主要环境变量
@@ -295,39 +316,53 @@ Filebeat 以容器日志输入采集 Docker json-file 日志，经 `add_docker_m
 
 ### 4.1 构建应用镜像
 
-仓库根目录提供两个多阶段 Dockerfile（构建上下文必须是仓库根目录）：
+仓库根目录提供统一的多阶段 `Dockerfile`（构建上下文必须是仓库根目录），通过 `MODULE_PATH` 选择 reactor 模块，四个应用共用：
 
 ```bash
 # 商品服务
-docker build -f Dockerfile -t coremall/coremall-product-provider:1.0.0 .
+docker build --build-arg MODULE_PATH=coremall-product/coremall-product-provider \
+  -t coremall/coremall-product-provider:1.0.0 .
+
+# 用户中心
+docker build --build-arg MODULE_PATH=coremall-user/coremall-user-provider \
+  -t coremall/coremall-user-provider:1.0.0 .
+
+# 认证服务
+docker build --build-arg MODULE_PATH=coremall-auth \
+  -t coremall/coremall-auth:1.0.0 .
 
 # 管理端 BFF
-docker build -f Dockerfile.bff-admin -t coremall/coremall-bff-admin:1.0.0 .
+docker build --build-arg MODULE_PATH=coremall-bff/coremall-bff-admin \
+  -t coremall/coremall-bff-admin:1.0.0 .
 ```
 
-- 构建层 `maven:3.9.9-eclipse-temurin-21` 内完成 reactor 构建，运行层 `eclipse-temurin:21-jre-jammy` 只含 jar
+通常无需手工构建，`deploy.sh` 会按增量哈希自动执行。
+
+- 构建层 `maven:3.9.9-eclipse-temurin-21` 内完成 reactor 构建，运行层 `eclipse-temurin:21-jre-jammy` 只含 jar；Maven 仓库使用 BuildKit cache mount 复用依赖
 - 构建层通过 `docker/maven-settings.xml` 配置阿里云 Maven 公共代理，避免容器内直连 Maven Central 过慢；该文件只含镜像地址、无凭据
-- 非 root 用户运行，内置 `HEALTHCHECK` 探测 `/actuator/health`
-- product-provider 暴露 8082（HTTP）、50052（Triple）、22223（QoS）；bff-admin 暴露 9801（HTTP）、22224（QoS）
+- 非 root 用户运行并创建可写家目录，内置 `HEALTHCHECK` 探测 `/actuator/health`
+- 端口：product-provider 8082/50052，user-provider 8085/50053/22225，auth 8084，bff-admin 9801/22224
 
 ### 4.2 Docker Compose 部署应用
 
-中间件全部 healthy 后：
-
 ```bash
 cd deploy/docker-compose
-docker compose --env-file .env.dev -f docker-compose.app.yml up -d
+
+# 中间件 + 四个应用一起部署（推荐）
+./deploy.sh -e dev
+./healthcheck.sh -e dev
 ```
 
 `docker-compose.app.yml` 复用外部网络 `coremall-net`，通过容器名访问中间件（如 `coremall-mysql-product`、`coremall-nacos`），镜像标签由 `APP_VERSION` 控制。容器的 Spring profile 由 env 文件中的 `SPRING_PROFILES_ACTIVE` 决定：`.env.dev` 起的是 dev 容器（Swagger 免认证、DEBUG/SQL 日志、全量采样），生产环境改用 `.env.prod`（prod profile，Swagger 需认证、INFO 日志）。dev profile 的中间件地址使用 `${ENV:localhost}` 形式占位符，IDE 运行无环境变量时回退 localhost，容器内由 compose 注入服务名，一套配置两种场景通用。
 
-三套编排职责分离：
+宿主端口可用 `PRODUCT_HTTP_PORT`、`USER_HTTP_PORT`、`AUTH_HTTP_PORT`、`BFF_HTTP_PORT` 等变量覆盖，默认值见 compose 文件。
+
+两套编排职责分离：
 
 | 文件 | 内容 | 生命周期 |
 |---|---|---|
-| `docker-compose.middleware.yml` | 10 个中间件（含 Filebeat）+ 2 个一次性初始化任务 | 长期运行 |
-| `docker-compose.app.yml` | 商品服务与 bff-admin 两个应用容器 | 随应用发布重建 |
-| `docker-compose.admin.yml` | Dubbo Admin 治理控制台 | 按需启停 |
+| `docker-compose.middleware.yml` | 中间件、Filebeat、2 个一次性初始化任务；Dubbo Admin 位于 `admin` profile | 长期运行 |
+| `docker-compose.app.yml` | product-provider、user-provider、auth、bff-admin 四个应用 | 由 `deploy.sh` 按增量哈希重建 |
 
 ### 4.3 初始化机制（首次启动自动完成）
 
@@ -367,12 +402,13 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 
 | 端口 | 服务 | 备注 |
 |---|---|---|
-| 8082 | product-provider HTTP / actuator | Dubbo 服务提供方 |
-| 9801 | coremall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，JWT/RBAC 鉴权入口 |
+| 8082 | coremall-product-provider HTTP / actuator | Dubbo 服务提供方 |
+| 8085 | coremall-user-provider HTTP / actuator | 用户、权限、地址等 Dubbo 服务 |
 | 8084 | coremall-auth HTTP / actuator | 认证服务，管理员登录入口 `/api/auth/admin/login` |
-| 50052 | Dubbo Triple | RPC 服务端口 |
-| 22223 / 22224 | Dubbo QoS | 运维命令端口，分别对应 product-provider / bff-admin |
-| 3306 | MySQL（商品库 `mall_product` / 用户库 `mall_user`） | |
+| 9801 | coremall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，JWT/RBAC 鉴权入口 |
+| 50052 / 50053 | Dubbo Triple | 分别对应 product-provider / user-provider |
+| 22224 / 22225 | Dubbo QoS | 分别对应 bff-admin / user-provider |
+| 3306 | MySQL（`mall_product` / `mall_user` / `mall_auth`） | |
 | 6379 | Redis | |
 | 8848 / 9848 / 9849 | Nacos HTTP / gRPC 主 / gRPC 备 | |
 | 9876 | RocketMQ NameServer | |
@@ -389,4 +425,4 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 - **Profile 差异**：两个 profile 的中间件地址都走环境变量占位符（默认 localhost），区别在运行特性——`dev` 全量采样、SQL/DEBUG 日志、Dubbo 自动注册、Swagger 免认证，IDE 与本地 Docker 部署（`.env.dev`）共用；`prod` 采样率 0.1、INFO 日志、Swagger 需认证、优雅上下线，由 `.env.prod` 激活。
 - **Nacos 认证**：中间件 Nacos 默认开启鉴权，Dubbo 客户端与 Dubbo Admin 均需配置 `NACOS_USERNAME/PASSWORD`，否则注册与配置拉取返回 403。
 - **Dubbo Admin 局限**：0.6.0 的订阅者查询接口未携带 Nacos token，鉴权开启时该视图 403（仅影响消费者连接信息，服务列表与接口定义不受影响）。
-- **RocketMQ brokerIP**：dev 的 `broker.conf` 使用 `brokerIP1=localhost` 适配宿主机 IDE 调试；prod 使用容器名，配置路径由 env 文件的 `ROCKETMQ_BROKER_CONF` 切换。
+- **RocketMQ brokerIP**：Compose 内部的 dev/prod 均使用 `brokerIP1=coremall-rocketmq-broker`，保证 Dashboard 与容器化应用能连接 Broker；宿主机 IDE 调试时将 `.env.dev` 的 `ROCKETMQ_BROKER_CONF` 改为 `./rocketmq/ide/broker.conf`（`brokerIP1=localhost`）。

@@ -213,7 +213,7 @@ services:
       - rocketmq-broker-logs:/home/rocketmq/logs
       - rocketmq-broker-store:/home/rocketmq/store
       # 由 .env.<env> 中的 ROCKETMQ_BROKER_CONF 指定环境专属配置
-      # （dev: rocketmq/dev/broker.conf，brokerIP1=localhost 适配 IDE 本地调试）
+      # （dev/prod 使用容器名；宿主机 IDE 调试可指向 rocketmq/ide/broker.conf）
       - ${ROCKETMQ_BROKER_CONF:-./rocketmq/broker.conf}:/home/rocketmq/broker.conf:ro
     command: sh mqbroker -n coremall-rocketmq-namesrv:9876 -c /home/rocketmq/broker.conf
     networks:
@@ -237,6 +237,8 @@ services:
     ports:
       - "9999:8080"
     environment:
+      # 镜像默认端口在不同 tag 上可能为 8080/8082，这里固定为 8080 与端口映射一致
+      SERVER_PORT: "8080"
       JAVA_OPTS: "-Drocketmq.namesrv.addr=coremall-rocketmq-namesrv:9876 -Dcom.rocketmq.sendMessageWithVIPChannel=false"
       TZ: Asia/Shanghai
     networks:
@@ -351,3 +353,28 @@ services:
       - filebeat-data:/usr/share/filebeat/data
     networks:
       - coremall-net
+
+  # ==================== Dubbo Admin（可选控制台，deploy.sh --with-admin 启用） ====================
+  dubbo-admin:
+    profiles: ["admin"]
+    image: apache/dubbo-admin:latest@sha256:3a4b6dc2b0778d6fbeda3687fd84a215dfd99a51b54a688f10d65af25a5a2640
+    container_name: coremall-dubbo-admin
+    restart: unless-stopped
+    environment:
+      ADMIN_REGISTRY_ADDRESS: "nacos://coremall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_CONFIG_CENTER: "nacos://coremall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_METADATA_REPORT_ADDRESS: "nacos://coremall-nacos:8848?username=${NACOS_USERNAME:-nacos}&password=${NACOS_PASSWORD:-nacos}"
+      ADMIN_ROOT_USER_NAME: ${DUBBO_ADMIN_USER:-root}
+      ADMIN_ROOT_USER_PASSWORD: ${DUBBO_ADMIN_PASSWORD:-root}
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      TZ: Asia/Shanghai
+    ports:
+      - "38080:38080"
+    networks:
+      - coremall-net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:38080/"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
