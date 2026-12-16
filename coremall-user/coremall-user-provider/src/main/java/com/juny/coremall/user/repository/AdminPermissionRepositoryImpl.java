@@ -1,7 +1,7 @@
 package com.juny.coremall.user.repository;
 
 
-import com.juny.coremall.user.mapper.AdminPermissionMapper;
+import com.juny.coremall.user.infrastructure.persistence.mapper.AdminPermissionMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 

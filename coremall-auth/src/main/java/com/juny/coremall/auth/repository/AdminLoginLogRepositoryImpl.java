@@ -1,6 +1,8 @@
 package com.juny.coremall.auth.repository;
 
 
+import com.juny.coremall.auth.persistence.mapper.AdminLoginLogMapper;
+import com.juny.coremall.auth.persistence.mapper.AdminPermissionMapper;
 import com.juny.coremall.auth.persistence.po.AdminLoginLogPO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -13,10 +15,10 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class AdminLoginLogRepositoryImpl implements AdminLoginLogRepository {
 
-    private final AdminLoginLogRepository logRepository;
+    private final AdminLoginLogMapper adminPermissionMapper;
 
     @Override
     public void save(AdminLoginLogPO log) {
-        logRepository.save(log);
+        adminPermissionMapper.insert(log);
     }
 }

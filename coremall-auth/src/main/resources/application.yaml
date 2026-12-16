@@ -35,6 +35,26 @@ mybatis-plus:
       logic-delete-value: 1
       logic-not-delete-value: 0
 
+# ==================== Dubbo Consumer（调用 coremall-user-provider） ====================
+dubbo:
+  application:
+    name: ${spring.application.name}
+    qos-enable: false
+  registry:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+    register-mode: instance
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  config-center:
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
+  consumer:
+    check: false
+    timeout: 1000
+    retries: 0
+    cluster: failfast
+
 coremall:
   auth:
     jwt-secret: ${JWT_SECRET}

@@ -1,4 +1,4 @@
-package com.juny.coremall.user.mapper;
+package com.juny.coremall.user.infrastructure.persistence.mapper;
 
 
 import org.apache.ibatis.annotations.Mapper;
