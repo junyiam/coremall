@@ -26,6 +26,7 @@ public enum ProductErrorCode implements ErrorCode {
     PRODUCT_STATUS_INVALID("202010", 409, "商品状态流转非法", LogLevel.WARN, false),
     CATEGORY_NOT_FOUND  ("202011", 404, "所选商品类目不存在", LogLevel.WARN, false),
     BRAND_NOT_FOUND     ("202012", 404, "所选商品品牌不存在", LogLevel.WARN, false),
+    PRODUCT_NOT_ON_SHELF ("202013", 409, "商品尚未上架，无法下架", LogLevel.WARN, false),
 
     // ===== 系统错误（3xxxxx） =====
     PRODUCT_DB_ERROR("302001", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),

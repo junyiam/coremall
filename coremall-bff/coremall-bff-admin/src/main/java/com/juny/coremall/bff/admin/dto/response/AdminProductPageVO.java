@@ -13,4 +13,9 @@ public record AdminProductPageVO(
         int pageNum,
         int pageSize
 ) {
+    public AdminProductPageVO {
+        if (records == null) {
+            records = List.of();
+        }
+    }
 }

@@ -1,18 +1,26 @@
 package com.juny.coremall.product.application.facade;
 
 
+import com.juny.coremall.comm.exception.BizException;
+import com.juny.coremall.comm.exception.SystemException;
 import com.juny.coremall.product.api.ProductApi;
 import com.juny.coremall.product.api.dto.request.*;
 import com.juny.coremall.product.api.dto.response.ProductDetailResponse;
 import com.juny.coremall.product.api.dto.response.ProductPageResponse;
+import com.juny.coremall.product.api.enums.ProductErrorCode;
 import com.juny.coremall.product.application.assembler.ProductApiConverter;
-import com.juny.coremall.product.application.service.ProductCreateAppService;
-import com.juny.coremall.product.application.service.ProductDeleteAppService;
-import com.juny.coremall.product.application.service.ProductQueryAppService;
-import com.juny.coremall.product.application.service.ProductUpdateAppService;
+import com.juny.coremall.product.application.command.CreateProductCommand;
+import com.juny.coremall.product.application.command.ListProductCommand;
+import com.juny.coremall.product.application.command.UpdateProductCommand;
+import com.juny.coremall.product.application.service.*;
+import com.juny.coremall.product.domain.exception.ProductDomainException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.config.annotation.DubboService;
 import org.apache.dubbo.config.annotation.Method;
+import org.slf4j.MDC;
+
+import java.util.function.Supplier;
 
 /**
  *
@@ -31,36 +39,103 @@ import org.apache.dubbo.config.annotation.Method;
         }
 )
 @RequiredArgsConstructor
+@Slf4j
 public class ProductApiFacade implements ProductApi {
 
     private final ProductCreateAppService createAppService;
     private final ProductUpdateAppService updateAppService;
     private final ProductDeleteAppService deleteAppService;
     private final ProductQueryAppService queryAppService;
+    private final ProductPublishAppService publishAppService;
     private final ProductApiConverter apiConverter;
+
+    // ==================== 写操作 ====================
 
     @Override
     public ProductDetailResponse createProduct(CreateProductRequest request) {
-        return createAppService.createProduct(apiConverter.toCreateCommand(request));
+        requireRequest(request, "createProduct");
+        return execute("createProduct", request.productName(), () -> {
+            CreateProductCommand command = apiConverter.toCreateCommand(request);
+            return createAppService.createProduct(command);
+        });
     }
 
     @Override
     public ProductDetailResponse updateProduct(UpdateProductRequest request) {
-        return updateAppService.updateProduct(apiConverter.toUpdateCommand(request));
+        requireRequest(request, "updateProduct");
+        return execute("updateProduct", request.productId(), () -> {
+            UpdateProductCommand command = apiConverter.toUpdateCommand(request);
+            return updateAppService.updateProduct(command);
+        });
     }
 
     @Override
     public void deleteProduct(DeleteProductRequest request) {
-        deleteAppService.deleteProduct(request.productId());
+        requireRequest(request, "deleteProduct");
+        execute("deleteProduct", request.productId(), () -> {
+            deleteAppService.deleteProduct(request.productId());
+            return null;
+        });
     }
 
     @Override
+    public ProductDetailResponse publishProduct(PublishProductRequest request) {
+        requireRequest(request, "publishProduct");
+        return execute("publishProduct", request.productId(),
+                () -> publishAppService.publish(request.productId()));
+    }
+
+    @Override
+    public ProductDetailResponse offShelfProduct(OffShelfProductRequest request) {
+        requireRequest(request, "offShelfProduct");
+        return execute("offShelfProduct", request.productId(),
+                () -> publishAppService.offShelf(request.productId()));
+    }
+
+    // ==================== 读操作 ====================
+
+    @Override
     public ProductDetailResponse getProduct(GetProductRequest request) {
-        return queryAppService.getProduct(request.productId());
+        requireRequest(request, "getProduct");
+        return execute("getProduct", request.productId(),
+                () -> queryAppService.getProduct(request.productId()));
     }
 
     @Override
     public ProductPageResponse listProducts(ListProductRequest request) {
-        return queryAppService.listProducts(apiConverter.toListCommand(request));
+        requireRequest(request, "listProducts");
+        return execute("listProducts", null, () -> {
+            ListProductCommand command = apiConverter.toListCommand(request);
+            return queryAppService.listProducts(command);
+        });
+    }
+
+    // ==================== 统一异常翻译模板 ====================
+
+    private <T> T execute(String operation, Object bizKey, Supplier<T> action) {
+        try {
+            return action.get();
+        } catch (BizException | SystemException e) {
+            throw e;
+        } catch (ProductDomainException e) {
+            log.warn("domain exception in {}, bizKey={}, msg={}",
+                    operation, bizKey, e.getMessage());
+            throw new BizException(ProductErrorCode.PRODUCT_STATUS_INVALID);
+        } catch (IllegalArgumentException e) {
+            log.warn("illegal argument in {}, bizKey={}, msg={}",
+                    operation, bizKey, e.getMessage());
+            throw new BizException(ProductErrorCode.PRODUCT_PARAM_INVALID);
+        } catch (Exception e) {
+            log.error("unexpected exception in {}, bizKey={}, traceId={}",
+                    operation, bizKey, MDC.get("traceId"), e);
+            throw new SystemException(ProductErrorCode.PRODUCT_DB_ERROR, e);
+        }
+    }
+
+    private void requireRequest(Object request, String operation) {
+        if (request == null) {
+            log.warn("null request in {}", operation);
+            throw new BizException(ProductErrorCode.PRODUCT_PARAM_INVALID);
+        }
     }
 }

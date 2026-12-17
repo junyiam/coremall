@@ -31,5 +31,5 @@ public class SkuPO {
     @TableLogic(value = "0", delval = "1")
     private Integer deleted;
     private LocalDateTime createdAt;
-    private LocalDateTime updateAt;
+    private LocalDateTime updatedAt;
 }

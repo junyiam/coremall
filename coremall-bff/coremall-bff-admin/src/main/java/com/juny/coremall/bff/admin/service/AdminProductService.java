@@ -4,10 +4,7 @@ package com.juny.coremall.bff.admin.service;
 import com.juny.coremall.bff.admin.assembler.AdminProductRequestAssembler;
 import com.juny.coremall.bff.admin.assembler.AdminProductResponseAssembler;
 import com.juny.coremall.bff.admin.client.ProductApiClient;
-import com.juny.coremall.bff.admin.dto.request.AdminCreateProductRequest;
-import com.juny.coremall.bff.admin.dto.request.AdminDeleteProductRequest;
-import com.juny.coremall.bff.admin.dto.request.AdminListProductRequest;
-import com.juny.coremall.bff.admin.dto.request.AdminUpdateProductRequest;
+import com.juny.coremall.bff.admin.dto.request.*;
 import com.juny.coremall.bff.admin.dto.response.AdminProductDetailVO;
 import com.juny.coremall.bff.admin.dto.response.AdminProductPageVO;
 import com.juny.coremall.product.api.dto.request.*;
@@ -44,6 +41,18 @@ public class AdminProductService {
 
     public void delete(AdminDeleteProductRequest request) {
         productApiClient.deleteProduct(new DeleteProductRequest(request.productId()));
+    }
+
+    public AdminProductDetailVO publish(AdminPublishProductRequest request) {
+        ProductDetailResponse response = productApiClient.publishProduct(
+                new PublishProductRequest(request.productId()));
+        return responseAssembler.toVO(response);
+    }
+
+    public AdminProductDetailVO offShelf(AdminOffShelfProductRequest request) {
+        ProductDetailResponse response = productApiClient.offShelfProduct(
+                new OffShelfProductRequest(request.productId()));
+        return responseAssembler.toVO(response);
     }
 
     public AdminProductDetailVO detail(Long productId) {

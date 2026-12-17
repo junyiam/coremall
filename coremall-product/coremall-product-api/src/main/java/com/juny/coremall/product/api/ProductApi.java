@@ -23,6 +23,10 @@ public interface ProductApi {
 
     void deleteProduct(DeleteProductRequest request);
 
+    ProductDetailResponse publishProduct(PublishProductRequest request);
+
+    ProductDetailResponse offShelfProduct(OffShelfProductRequest request);
+
     ProductDetailResponse getProduct(GetProductRequest request);
 
     ProductPageResponse listProducts(ListProductRequest request);

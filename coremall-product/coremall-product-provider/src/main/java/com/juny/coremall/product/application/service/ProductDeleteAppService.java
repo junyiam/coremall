@@ -35,8 +35,8 @@ public class ProductDeleteAppService {
         // 2. 聚合根校验状态（在售商品拒绝删除，拋 202010）
         product.markDeleted();
 
-        // 3. 落库（逻辑删除，@TableLogic 自动置 deleted=1）
-        productRepository.save(product);
+        // 3. 落库：聚合状态置为 DELETED 后更新商品主表
+        productRepository.update(product);
 
         // 4. 缓存失效 + 事件发布
         cacheRepository.evict(productId);

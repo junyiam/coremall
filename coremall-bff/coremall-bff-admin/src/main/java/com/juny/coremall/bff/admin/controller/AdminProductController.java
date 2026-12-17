@@ -2,10 +2,7 @@ package com.juny.coremall.bff.admin.controller;
 
 
 import com.juny.coremall.bff.admin.audit.AuditLog;
-import com.juny.coremall.bff.admin.dto.request.AdminCreateProductRequest;
-import com.juny.coremall.bff.admin.dto.request.AdminDeleteProductRequest;
-import com.juny.coremall.bff.admin.dto.request.AdminListProductRequest;
-import com.juny.coremall.bff.admin.dto.request.AdminUpdateProductRequest;
+import com.juny.coremall.bff.admin.dto.request.*;
 import com.juny.coremall.bff.admin.dto.response.AdminProductDetailVO;
 import com.juny.coremall.bff.admin.dto.response.AdminProductPageVO;
 import com.juny.coremall.bff.admin.service.AdminProductService;
@@ -61,6 +58,26 @@ public class AdminProductController {
         return ApiResponse.ok(null);
     }
 
+    @Operation(summary = "上架商品", description = "上架商品")
+    @PostMapping("/publish")
+    @PreAuthorize("hasPermission('product', 'PUBLISH')")
+    @AuditLog(module = "PRODUCT", action = "PUBLISH", bizId = "#request.productId()")
+    public ApiResponse<AdminProductDetailVO> publish(
+            @Valid @RequestBody AdminPublishProductRequest request) {
+        log.debug("admin publish product, productId={}", request.productId());
+        return ApiResponse.ok(adminProductService.publish(request));
+    }
+
+    @Operation(summary = "下架商品", description = "下架商品")
+    @PostMapping("/off-shelf")
+    @PreAuthorize("hasPermission('product', 'OFF_SHELF')")
+    @AuditLog(module = "PRODUCT", action = "OFF_SHELF", bizId = "#request.productId()")
+    public ApiResponse<AdminProductDetailVO> offShelf(
+            @Valid @RequestBody AdminOffShelfProductRequest request) {
+        log.debug("admin off shelf product, productId={}", request.productId());
+        return ApiResponse.ok(adminProductService.offShelf(request));
+    }
+
     @Operation(summary = "查询商品详情", description = "查询商品详情信息")
     @GetMapping("/detail")
     @PreAuthorize("hasPermission('product', 'VIEW')")
@@ -72,6 +89,8 @@ public class AdminProductController {
     @GetMapping("/page")
     @PreAuthorize("hasPermission('product', 'VIEW')")
     public ApiResponse<AdminProductPageVO> page(@Valid AdminListProductRequest request) {
+        log.debug("admin product page query, categoryId={}, status={}, keyword={}, pageNum={}, pageSize={}",
+                request.categoryId(), request.status(), request.keyword(), request.pageNum(), request.pageSize());
         return ApiResponse.ok(adminProductService.page(request));
     }
 }

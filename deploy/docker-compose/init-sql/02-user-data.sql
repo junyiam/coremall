@@ -22,7 +22,9 @@ VALUES (1, 'product:CREATE', '创建商品', 'product'),
        (7, 'customer:VIEW', '查看消费者', 'customer'),
        (8, 'customer:DISABLE', '禁用消费者', 'customer'),
        (9, 'finance:VIEW', '查看财务', 'finance'),
-       (10, 'finance:SETTLE', '财务结算', 'finance');
+       (10, 'finance:SETTLE', '财务结算', 'finance'),
+       (14, 'product:PUBLISH',   '上架商品', 'product'),
+       (15, 'product:OFF_SHELF', '下架商品', 'product');
 
 -- 超级管理员绑定全部权限
 INSERT INTO `t_admin_user_role` (`id`, `admin_id`, `role_id`)
@@ -42,3 +44,8 @@ INSERT INTO `t_admin_role_permission` (`id`, `role_id`, `permission_id`)
 VALUES (200, 3, 5),
        (201, 3, 6),
        (202, 3, 7);
+
+-- 商品运营（role_id=2）绑定新权限
+INSERT IGNORE INTO `t_admin_role_permission` (`id`, `role_id`, `permission_id`) VALUES
+  (62, 2, 14),
+  (63, 2, 15);

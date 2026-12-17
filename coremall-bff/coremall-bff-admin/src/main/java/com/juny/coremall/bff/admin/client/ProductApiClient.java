@@ -53,6 +53,16 @@ public class ProductApiClient {
         });
     }
 
+    public ProductDetailResponse publishProduct(PublishProductRequest request) {
+        return invokeWithContext("publishProduct",
+                () -> productApi.publishProduct(request));
+    }
+
+    public ProductDetailResponse offShelfProduct(OffShelfProductRequest request) {
+        return invokeWithContext("offShelfProduct",
+                () -> productApi.offShelfProduct(request));
+    }
+
     public ProductDetailResponse getProduct(GetProductRequest request) {
         return invokeWithContext("getProduct",
                 () -> productApi.getProduct(request));

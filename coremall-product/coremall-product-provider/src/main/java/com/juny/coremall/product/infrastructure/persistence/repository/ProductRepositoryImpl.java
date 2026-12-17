@@ -14,7 +14,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  *
@@ -30,19 +34,55 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     @Override
     public void save(Product product) {
-        ProductPO po = converter.toPO(product);
-        if (productMapper.selectById(po.getId()) == null) {
-            productMapper.insert(po);
-        } else {
-            productMapper.updateById(po);
-        }
+        ProductPO productPO = converter.toPO(product);
+        productMapper.insert(productPO);
+        insertSkus(product, productPO.getId());
+    }
 
-        skuMapper.delete(Wrappers.<SkuPO>lambdaQuery()
-                .eq(SkuPO::getProductId, po.getId()));
+    @Override
+    public void update(Product product) {
+        ProductPO productPO = converter.toPO(product);
+        productMapper.updateById(productPO);
+        reconcileSkus(product, productPO.getId());
+    }
+
+    /**
+     * 新建场景：全部 SKU 直接插入。
+     */
+    private void insertSkus(Product product, Long productId) {
         product.getSkus().forEach(sku -> {
             SkuPO skuPO = converter.toSkuPO(sku);
-            skuPO.setProductId(po.getId());
+            skuPO.setProductId(productId);
             skuMapper.insert(skuPO);
+        });
+    }
+
+    /**
+     * 更新场景：按 SKU ID 做增改删差异，避免“全部逻辑删除后重新插入相同 ID”
+     * 造成主键冲突，也避免上下架等只改状态的操作重建全部 SKU。
+     */
+    private void reconcileSkus(Product product, Long productId) {
+        List<SkuPO> existing = skuMapper.selectList(
+                Wrappers.<SkuPO>lambdaQuery().eq(SkuPO::getProductId, productId));
+        Map<Long, SkuPO> existingById = existing.stream()
+                .collect(Collectors.toMap(SkuPO::getId, Function.identity()));
+        Set<Long> currentIds = product.getSkus().stream()
+                .map(sku -> sku.getId())
+                .collect(Collectors.toSet());
+
+        // 已从聚合中移除的旧 SKU：@TableLogic 执行逻辑删除
+        existing.stream()
+                .filter(old -> !currentIds.contains(old.getId()))
+                .forEach(old -> skuMapper.deleteById(old.getId()));
+
+        product.getSkus().forEach(sku -> {
+            SkuPO skuPO = converter.toSkuPO(sku);
+            skuPO.setProductId(productId);
+            if (existingById.containsKey(sku.getId())) {
+                skuMapper.updateById(skuPO);
+            } else {
+                skuMapper.insert(skuPO);
+            }
         });
     }
 

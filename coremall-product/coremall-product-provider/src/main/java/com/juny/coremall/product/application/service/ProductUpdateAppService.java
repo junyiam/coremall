@@ -94,7 +94,7 @@ public class ProductUpdateAppService {
         }
 
         // 6. 落库
-        productRepository.save(product);
+        productRepository.update(product);
 
         // 7. 缓存失效 + 事件发布
         cacheRepository.evict(product.getId().value());

@@ -147,7 +147,7 @@ public class ProductCreateAppService {
      * 避免全量替换时重复 skuCode 触发 uk_sku_code 冲突。
      */
     private String generateSkuCode(String productNo, Long skuId) {
-        long suffix = Math.abs(skuId % 1_1000_1000L);
+        long suffix = Math.abs(skuId % 1_000_000L);
         return productNo + "-" + String.format("%06d", suffix);
     }
 }

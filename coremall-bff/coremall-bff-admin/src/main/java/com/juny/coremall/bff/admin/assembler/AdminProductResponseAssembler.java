@@ -34,8 +34,11 @@ public class AdminProductResponseAssembler {
         if (response == null) return null;
         List<AdminProductDetailVO> records = response.records() == null ? List.of()
                 : response.records().stream().map(this::toVO).toList();
-        return new AdminProductPageVO(records, response.total(),
-                response.pageNum(), response.pageSize());
+        return new AdminProductPageVO(
+                records,
+                response.total(),
+                response.pageNum(),
+                response.pageSize());
     }
 
     private AdminSkuVO toSkuVO(SkuDetailResponse sku) {
