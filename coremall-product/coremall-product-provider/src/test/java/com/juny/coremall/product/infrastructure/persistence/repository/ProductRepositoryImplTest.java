@@ -17,6 +17,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,7 +56,9 @@ class ProductRepositoryImplTest {
     @Test
     void updateUpdatesExistingSkusInsteadOfDeletingAndReinsertingThem() {
         ProductPO productPO = productPO(100L);
+        stubCurrentProductVersion(100L, 3);
         SkuPO existing = skuPO(1L);
+        existing.setVersion(7);
         SkuPO converted = skuPO(1L);
         when(converter.toPO(product)).thenReturn(productPO);
         when(skuMapper.selectList(any())).thenReturn(List.of(existing));
@@ -66,7 +69,9 @@ class ProductRepositoryImplTest {
         repository.update(product);
 
         verify(productMapper).updateById(productPO);
+        assertEquals(3, productPO.getVersion());
         verify(skuMapper).updateById(converted);
+        assertEquals(7, converted.getVersion());
         verify(skuMapper, never()).insert(any(SkuPO.class));
         verify(skuMapper, never()).deleteById(anyLong());
     }
@@ -74,6 +79,7 @@ class ProductRepositoryImplTest {
     @Test
     void updateDeletesRemovedSkuAndInsertsReplacement() {
         ProductPO productPO = productPO(100L);
+        stubCurrentProductVersion(100L, 3);
         SkuPO oldSku = skuPO(1L);
         SkuPO newSku = skuPO(2L);
         when(converter.toPO(product)).thenReturn(productPO);
@@ -87,6 +93,12 @@ class ProductRepositoryImplTest {
         verify(skuMapper).deleteById(1L);
         verify(skuMapper).insert(newSku);
         verify(skuMapper, never()).updateById(newSku);
+    }
+
+    private void stubCurrentProductVersion(Long id, int version) {
+        ProductPO current = productPO(id);
+        current.setVersion(version);
+        when(productMapper.selectById(id)).thenReturn(current);
     }
 
     private ProductPO productPO(Long id) {

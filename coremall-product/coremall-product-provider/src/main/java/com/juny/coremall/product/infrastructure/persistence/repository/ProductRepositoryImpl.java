@@ -42,6 +42,12 @@ public class ProductRepositoryImpl implements ProductRepository {
     @Override
     public void update(Product product) {
         ProductPO productPO = converter.toPO(product);
+        // 领域聚合不持有 version，更新前回填当前版本，乐观锁拦截器才会执行
+        // SET version = version + 1；若期间有并发更新，updateById 返回 0。
+        ProductPO current = productMapper.selectById(productPO.getId());
+        if (current != null) {
+            productPO.setVersion(current.getVersion());
+        }
         productMapper.updateById(productPO);
         reconcileSkus(product, productPO.getId());
     }
@@ -78,7 +84,10 @@ public class ProductRepositoryImpl implements ProductRepository {
         product.getSkus().forEach(sku -> {
             SkuPO skuPO = converter.toSkuPO(sku);
             skuPO.setProductId(productId);
-            if (existingById.containsKey(sku.getId())) {
+            SkuPO oldSku = existingById.get(sku.getId());
+            if (oldSku != null) {
+                // 同上：回填 DB 当前版本，使 SKU 的 @Version 正常递增
+                skuPO.setVersion(oldSku.getVersion());
                 skuMapper.updateById(skuPO);
             } else {
                 skuMapper.insert(skuPO);
