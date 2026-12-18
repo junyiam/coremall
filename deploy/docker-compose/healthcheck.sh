@@ -36,10 +36,12 @@ env_value() {
 # 宿主端口与 docker-compose.app.yml 的覆盖变量保持一致；shell 环境变量优先
 PRODUCT_HTTP_PORT="${PRODUCT_HTTP_PORT:-$(env_value PRODUCT_HTTP_PORT)}"
 USER_HTTP_PORT="${USER_HTTP_PORT:-$(env_value USER_HTTP_PORT)}"
+INVENTORY_HTTP_PORT="${INVENTORY_HTTP_PORT:-$(env_value INVENTORY_HTTP_PORT)}"
 AUTH_HTTP_PORT="${AUTH_HTTP_PORT:-$(env_value AUTH_HTTP_PORT)}"
 BFF_HTTP_PORT="${BFF_HTTP_PORT:-$(env_value BFF_HTTP_PORT)}"
 PRODUCT_HTTP_PORT="${PRODUCT_HTTP_PORT:-8082}"
 USER_HTTP_PORT="${USER_HTTP_PORT:-8085}"
+INVENTORY_HTTP_PORT="${INVENTORY_HTTP_PORT:-8086}"
 AUTH_HTTP_PORT="${AUTH_HTTP_PORT:-8084}"
 BFF_HTTP_PORT="${BFF_HTTP_PORT:-9801}"
 
@@ -126,6 +128,8 @@ check_http "coremall-product-provider :${PRODUCT_HTTP_PORT}" \
     "http://localhost:${PRODUCT_HTTP_PORT}/actuator/health" "200"
 check_http "coremall-user-provider :${USER_HTTP_PORT}" \
     "http://localhost:${USER_HTTP_PORT}/actuator/health" "200"
+check_http "coremall-inventory-provider :${INVENTORY_HTTP_PORT}" \
+    "http://localhost:${INVENTORY_HTTP_PORT}/actuator/health" "200"
 check_http "coremall-auth :${AUTH_HTTP_PORT}" \
     "http://localhost:${AUTH_HTTP_PORT}/actuator/health" "200"
 check_http "coremall-bff-admin :${BFF_HTTP_PORT}" \

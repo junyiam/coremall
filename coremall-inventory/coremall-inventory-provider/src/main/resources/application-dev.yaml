@@ -1,7 +1,7 @@
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/mall_inventory?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
-    username: coremall_rw
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:mall_inventory}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:coremall_rw}
     password: ${MYSQL_PASSWORD}
     hikari:
       maximum-pool-size: 10
@@ -9,7 +9,7 @@ spring:
 
 dubbo:
   registry:
-    address: nacos://localhost:8848
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
   provider:
     delay: 0
     validation: true
@@ -17,7 +17,7 @@ dubbo:
     enable: false
 
 rocketmq:
-  name-server: localhost:9876
+  name-server: ${ROCKETMQ_NAMESRV:localhost:9876}
 
 mybatis-plus:
   configuration:

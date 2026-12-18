@@ -204,7 +204,7 @@ cd deploy/docker-compose
 # 同时启动可选的 Dubbo Admin
 ./deploy.sh --with-admin
 
-# 全量健康检查：中间件 + product/user/auth/bff 四个应用
+# 全量健康检查：中间件 + product/user/inventory/auth/bff 五个应用
 ./healthcheck.sh -e dev
 ```
 
@@ -375,23 +375,21 @@ docker build --build-arg MODULE_PATH=coremall-bff/coremall-bff-admin \
 ```bash
 cd deploy/docker-compose
 
-# 中间件 + 四个应用一起部署（推荐）
+# 中间件 + 五个应用一起部署（推荐）
 ./deploy.sh -e dev
 ./healthcheck.sh -e dev
 ```
 
 `docker-compose.app.yml` 复用外部网络 `coremall-net`，通过容器名访问中间件（如 `coremall-mysql-product`、`coremall-nacos`），镜像标签由 `APP_VERSION` 控制。容器的 Spring profile 由 env 文件中的 `SPRING_PROFILES_ACTIVE` 决定：`.env.dev` 起的是 dev 容器（Swagger 免认证、DEBUG/SQL 日志、全量采样），生产环境改用 `.env.prod`（prod profile，Swagger 需认证、INFO 日志）。dev profile 的中间件地址使用 `${ENV:localhost}` 形式占位符，IDE 运行无环境变量时回退 localhost，容器内由 compose 注入服务名，一套配置两种场景通用。
 
-宿主端口可用 `PRODUCT_HTTP_PORT`、`USER_HTTP_PORT`、`AUTH_HTTP_PORT`、`BFF_HTTP_PORT` 等变量覆盖，默认值见 compose 文件。
-
-> 当前 `docker-compose.app.yml` 编排 product、user、auth、bff-admin 四个应用，尚未纳入 inventory-provider；库存服务可先按 3.4 在 IDE/Maven 中启动，或使用 4.1 的镜像单独运行。`healthcheck.sh` 的应用检查也暂不包含库存服务。
+宿主端口可用 `PRODUCT_HTTP_PORT`、`USER_HTTP_PORT`、`INVENTORY_HTTP_PORT`、`AUTH_HTTP_PORT`、`BFF_HTTP_PORT` 等变量覆盖，默认值见 compose 文件。库存服务的 `WORKER_ID` 默认使用 `605`，可通过 `INVENTORY_WORKER_ID` 单独覆盖，避免与商品等服务的发号器配置混用。
 
 两套编排职责分离：
 
 | 文件 | 内容 | 生命周期 |
 |---|---|---|
 | `docker-compose.middleware.yml` | 中间件、Filebeat、2 个一次性初始化任务；Dubbo Admin 位于 `admin` profile | 长期运行 |
-| `docker-compose.app.yml` | product-provider、user-provider、auth、bff-admin 四个应用 | 由 `deploy.sh` 按增量哈希重建 |
+| `docker-compose.app.yml` | product-provider、user-provider、inventory-provider、auth、bff-admin 五个应用 | 由 `deploy.sh` 按增量哈希重建 |
 
 ### 4.3 初始化机制（首次启动自动完成）
 

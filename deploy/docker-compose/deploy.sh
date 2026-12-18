@@ -240,8 +240,9 @@ wait_healthy coremall-redis 120
 APPS=(
     "coremall-product-provider|coremall/coremall-product-provider|coremall-product/coremall-product-provider|8082|coremall-comm coremall-product"
     "coremall-user-provider|coremall/coremall-user-provider|coremall-user/coremall-user-provider|8085|coremall-comm coremall-user"
+    "coremall-inventory-provider|coremall/coremall-inventory-provider|coremall-inventory/coremall-inventory-provider|8086|coremall-comm coremall-inventory"
     "coremall-auth|coremall/coremall-auth|coremall-auth|8084|coremall-comm coremall-auth coremall-user/coremall-user-api"
-    "coremall-bff-admin|coremall/coremall-bff-admin|coremall-bff/coremall-bff-admin|9801|coremall-comm coremall-product/coremall-product-api coremall-bff"
+    "coremall-bff-admin|coremall/coremall-bff-admin|coremall-bff/coremall-bff-admin|9801|coremall-comm coremall-product/coremall-product-api coremall-inventory/coremall-inventory-api coremall-bff"
 )
 
 calc_hash() {
@@ -263,9 +264,10 @@ calc_hash() {
     # 但纳入同一个哈希可保证“配置变化即重新部署”的判断简单一致。
     {
         sha256sum "${files[@]}"
-        printf 'PORT_OVERRIDES product=%s user=%s auth=%s bff=%s\n' \
+        printf 'PORT_OVERRIDES product=%s user=%s inventory=%s auth=%s bff=%s\n' \
             "${PRODUCT_HTTP_PORT:-}:${PRODUCT_DUBBO_PORT:-}" \
             "${USER_HTTP_PORT:-}:${USER_DUBBO_PORT:-}" \
+            "${INVENTORY_HTTP_PORT:-}:${INVENTORY_DUBBO_PORT:-}:${INVENTORY_QOS_PORT:-}" \
             "${AUTH_HTTP_PORT:-}" \
             "${BFF_HTTP_PORT:-}"
     } | sha256sum | awk '{print $1}'

@@ -79,6 +79,33 @@ services:
       retries: 5
       start_period: 60s
 
+  coremall-inventory-provider:
+    <<: *app-restart
+    image: coremall/coremall-inventory-provider:${APP_VERSION:-latest}
+    container_name: coremall-inventory-provider
+    environment:
+      <<: *app-env
+      WORKER_ID: ${INVENTORY_WORKER_ID:-605}
+      MYSQL_HOST: coremall-mysql-product
+      MYSQL_PORT: 3306
+      MYSQL_DB: mall_inventory
+      MYSQL_USER: coremall_rw
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      ROCKETMQ_NAMESRV: coremall-rocketmq-namesrv:9876
+      DB_POOL_MAX: ${DB_POOL_MAX:-30}
+      DB_POOL_MIN: ${DB_POOL_MIN:-10}
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+    ports:
+      - "${INVENTORY_HTTP_PORT:-8086}:8086"
+      - "${INVENTORY_DUBBO_PORT:-50054}:50054"
+      - "${INVENTORY_QOS_PORT:-22227}:22227"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
   coremall-auth:
     <<: *app-restart
     image: coremall/coremall-auth:${APP_VERSION:-latest}
