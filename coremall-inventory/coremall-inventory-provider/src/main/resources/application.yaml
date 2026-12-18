@@ -24,8 +24,11 @@ dubbo:
     name: tri
     port: 50054
   registry:
-    address: nacos://${NACOS_HOST:localhost}:8848
+    address: nacos://${NACOS_HOST:localhost}:${NACOS_PORT:8848}
     register-mode: instance
+    # Nacos 已开启认证，缺少凭据会导致注册与订阅返回 403
+    username: ${NACOS_USERNAME:nacos}
+    password: ${NACOS_PASSWORD:nacos}
   provider:
     delay: -1
   qos:

@@ -23,7 +23,7 @@ mybatis-plus:
   configuration:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
-mall:
+coremall:
   id:
     worker-id: ${WORKER_ID:600}
 
