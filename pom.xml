@@ -27,6 +27,7 @@
         <module>coremall-product</module>
         <module>coremall-bff</module>
         <module>coremall-auth</module>
+        <module>coremall-inventory</module>
     </modules>
 
     <!--
@@ -66,6 +67,11 @@
             <dependency>
                 <groupId>com.juny.coremall</groupId>
                 <artifactId>coremall-user-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.juny.coremall</groupId>
+                <artifactId>coremall-inventory-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

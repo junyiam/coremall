@@ -1,4 +1,4 @@
-package com.juny.coremall.product;
+package com.juny.coremall.inventory.provider;
 
 import org.apache.dubbo.config.spring.context.annotation.EnableDubbo;
 import org.mybatis.spring.annotation.MapperScan;
@@ -10,12 +10,12 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
  *
  * Created by jun.Y on 2026/12/11
  */
-@SpringBootApplication(scanBasePackages = "com.juny.coremall.product")
-@MapperScan("com.juny.coremall.product.infrastructure.persistence.mapper")
+@SpringBootApplication(scanBasePackages = "com.juny.coremall.inventory")
+@MapperScan("com.juny.coremall.inventory.infrastructure.persistence.mapper")
 @EnableDubbo
 @EnableTransactionManagement
-public class ProductProviderApplication {
+public class InventoryProviderApplication {
     public static void main(String[] args) {
-        SpringApplication.run(ProductProviderApplication.class);
+        SpringApplication.run(InventoryProviderApplication.class);
     }
 }

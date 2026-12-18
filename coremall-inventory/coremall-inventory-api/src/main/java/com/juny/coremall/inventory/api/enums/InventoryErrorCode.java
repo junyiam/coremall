@@ -1,4 +1,4 @@
-package com.juny.coremall.inventory.provider.exception;
+package com.juny.coremall.inventory.api.enums;
 
 
 import com.juny.coremall.comm.api.ErrorCode;

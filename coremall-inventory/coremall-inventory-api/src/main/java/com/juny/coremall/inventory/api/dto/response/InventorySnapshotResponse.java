@@ -1,5 +1,7 @@
-package com.juny.coremall.inventory.api.dto.request.response;
+package com.juny.coremall.inventory.api.dto.response;
 
+
+import java.io.Serializable;
 
 /**
  *
@@ -11,4 +13,4 @@ public record InventorySnapshotResponse(
         int availableStock,
         int lockedStock,
         int soldStock
-) {}
+) implements Serializable {}

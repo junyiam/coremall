@@ -1,4 +1,4 @@
-package com.juny.coremall.inventory.provider.repository;
+package com.juny.coremall.inventory.provider.domain.repository;
 
 
 import com.juny.coremall.inventory.provider.domain.model.aggregate.Inventory;

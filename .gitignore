@@ -49,3 +49,8 @@ deploy/docker-compose/secrets/
 
 ### deploy state ###
 deploy/docker-compose/.deploy-state/
+
+### count_code tools txt###
+code_stats.*
+count_code.*
+

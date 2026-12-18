@@ -8,21 +8,12 @@
     </parent>
 
     <artifactId>coremall-inventory</artifactId>
-    <packaging>jar</packaging>
-
+    <packaging>pom</packaging>
     <name>coremall-inventory</name>
-    <url>http://maven.apache.org</url>
 
-    <properties>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
+    <modules>
+        <module>coremall-inventory-api</module>
+        <module>coremall-inventory-provider</module>
+    </modules>
 
-    <dependencies>
-        <dependency>
-            <groupId>junit</groupId>
-            <artifactId>junit</artifactId>
-            <version>3.8.1</version>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
 </project>

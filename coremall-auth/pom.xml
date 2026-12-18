@@ -13,9 +13,9 @@
     </parent>
 
 
-    <artifactId>mall-auth</artifactId>
+    <artifactId>coremall-auth</artifactId>
     <packaging>jar</packaging>
-    <name>mall-auth</name>
+    <name>coremall-auth</name>
     <description>通用认证服务：当前实现管理员登录认证，C 端登录预留扩展点</description>
 
     <dependencies>
