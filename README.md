@@ -1,6 +1,6 @@
 # coremall
 
-电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）的 Dubbo 服务化实现与后台管理员认证服务，包含公共基础库、商品服务、管理端 BFF 与认证服务四个部分。
+电商后端系统，采用 **Spring Boot 3 + Dubbo 3 微服务 + DDD 分层**架构。当前已落地商品域（SPU/SKU、品牌、分类）、用户域与库存域，以及后台管理员认证服务，包含公共基础库、用户服务、商品服务、库存服务、管理端 BFF 与认证服务。
 
 ---
 
@@ -16,7 +16,7 @@
 | RPC | Apache Dubbo | 3.3.7 | Triple 协议（`tri`），应用级注册 |
 | 注册/配置中心 | Nacos Server | 2.4.3 | 同时承担注册中心、配置中心、元数据中心，开启认证 |
 | 持久层 | MyBatis-Plus | 3.5.9 | 逻辑删除、乐观锁、审计字段自动填充 |
-| 数据库 | MySQL | 8.0.36 | `caching_sha2_password` 认证，同实例承载 `mall_product`、`mall_user` 两个库 |
+| 数据库 | MySQL | 8.0.36 | `caching_sha2_password` 认证，同实例承载 `mall_product`、`mall_user`、`mall_auth`、`mall_inventory` 等业务库 |
 | 缓存 | Redis | 7.2 | Lettuce 客户端 + Spring Cache |
 | 消息队列 | RocketMQ | 5.3.2（服务端）/ rocketmq-spring 2.3.3 | 商品事件发布/消费 |
 | 搜索 | Elasticsearch + Kibana | 8.13.4 | 预留商品检索能力 |
@@ -54,13 +54,19 @@ coremall/                          聚合根 pom，统一依赖版本管理
 │   ├── autoconfigure/             JwtProperties、JwtAutoConfiguration（按条件装配 JWT bean）
 │   ├── id/                        雪花 ID 生成器、workerId 解析与时钟回拨异常
 │   └── exception/                 BizException（业务异常）、SystemException（系统异常）
+├── coremall-user/                 用户域父工程
+│   ├── coremall-user-api/         用户服务 Dubbo 契约与 DTO
+│   └── coremall-user-provider/    用户、权限、地址等服务实现
 ├── coremall-product/              商品域父工程
 │   ├── coremall-product-api/      Dubbo 契约包：ProductApi 接口、请求/响应 DTO、
 │   │                              ProductErrorCode，仅依赖 dubbo + lombok，可被消费方引用
 │   └── coremall-product-provider/ 商品服务实现（DDD 分层，可独立启动的 Spring Boot 应用）
+├── coremall-inventory/            库存域父工程
+│   ├── coremall-inventory-api/    InventoryApi 契约：初始化、锁定、释放、确认、快照与流水查询
+│   └── coremall-inventory-provider/ 库存服务实现（8086 / Dubbo 50054），库存与流水持久化
 ├── coremall-bff/
 │   └── coremall-bff-admin/        管理端 BFF（端口 9801）：JWT/RBAC 鉴权、审计切面、
-│                                  通过 Dubbo 调用商品域服务的 HTTP 聚合层
+│                                  通过 Dubbo 调用商品、库存服务的 HTTP 聚合层
 │       ├── security/              JwtAuthenticationFilter、AdminSecurityConfig、
 │       │                          BffPermissionEvaluator、JwtUser、CurrentUserResolver
 │       │                          （验签由 coremall-comm 的 JwtTokenProvider 提供）
@@ -71,7 +77,7 @@ coremall/                          聚合根 pom，统一依赖版本管理
                                    管理员登录、BCrypt 凭据校验、JWT 签发、登录失败锁定与登录审计
 ```
 
-依赖方向单向收敛：`bff-admin → product-api ← product-provider`，`comm` 被各模块共同依赖（`coremall-auth` 同样只依赖 `comm`）；provider 不允许反向依赖 bff。
+依赖方向单向收敛：`bff-admin → product-api/inventory-api`，`product-provider → inventory-api`，`comm` 被各模块共同依赖（`coremall-auth` 同样只依赖 `comm`）；provider 不允许反向依赖 bff。商品服务通过 Dubbo 调用库存服务，不直接访问 `mall_inventory`。
 
 ### 2.2 Provider 的 DDD 分层
 
@@ -84,7 +90,7 @@ ProductProviderApplication          启动类（@EnableDubbo + @MapperScan）
 │   ├── service/                    四个用例服务：ProductCreate/Update/Delete/Query AppService
 │   ├── command/                    入参命令对象（Create/Update/ListProductCommand）
 │   ├── assembler/                  MapStruct：API Request → Command
-│   ├── port/                       出站端口接口（品牌、分类、事件发布）
+│   ├── port/                       出站端口接口（品牌、分类、库存、事件发布）
 │   └── event/                      应用事件
 ├── domain/                         领域层：纯 Java，不依赖任何框架
 │   ├── model/aggregate/            聚合根（Product）
@@ -98,7 +104,7 @@ ProductProviderApplication          启动类（@EnableDubbo + @MapperScan）
     ├── cache/                      Redis 缓存仓储实现
     ├── mq/                         RocketMQ 生产者与消息监听器
     ├── local/                      品牌/分类端口的本地适配实现
-    ├── rpc/                        外部 RPC 适配（预留）
+    ├── rpc/                        外部 RPC 适配（库存 Dubbo 客户端）
     ├── config/                     Jackson、MyBatis-Plus、ID 生成器等配置
     ├── id/                         雪花算法实现
     └── web/                        统一异常处理器（领域异常 → ApiResponse 信封）
@@ -124,7 +130,8 @@ ProductApiFacade ──► AppService（用例编排）
    │                    └─► 出站端口
    │                          ├─► MySQL（MyBatis-Plus 仓储）
    │                          ├─► Redis（缓存）
-   │                          └─► RocketMQ（商品事件）
+   │                          ├─► RocketMQ（商品事件）
+   │                          └─► InventoryApi（SKU 初始库存初始化）
    ▼
 统一响应信封 ApiResponse（code/message/data/traceId）
 ```
@@ -132,8 +139,9 @@ ProductApiFacade ──► AppService（用例编排）
 ### 2.4 统一约定
 
 - **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
-- **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler`（商品服务）、`AuthExceptionHandler`（认证服务）统一捕获转换，Controller/Facade 不写 try/catch。
-- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库表结构以 `deploy/docker-compose/init-sql/05-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表），用户库以 `01-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`02-user-data.sql` 提供超管与权限点种子数据。
+- **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler`（商品服务）、`InventoryExceptionHandler`（库存服务）、`AuthExceptionHandler`（认证服务）统一捕获转换，Controller/Facade 不写 try/catch。
+- **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库业务表以 `deploy/docker-compose/init-sql/05-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表），库存初始化可靠任务表使用 `08-product-inventory-init-task.sql` 中的 `t_inventory_init_task`。用户库以 `01-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`02-user-data.sql` 提供超管与权限点种子数据。库存库使用 `07-inventory-schema.sql`，包含库存表 `t_inventory` 与流水表 `t_inventory_flow`；`available_stock`、`locked_stock`、`sold_stock` 分别记录可售、锁定和已售数量，`(sku_id, warehouse_id)` 唯一，`(order_id, inventory_id, operation_type)` 唯一约束保证同一订单库存操作不会重复落流水。
+- **SKU 与初始库存**：创建商品或编辑时新增 SKU，请求中的 `stock` 作为默认仓（`warehouseId=0`）的初始可售库存；更新已有 SKU 时忽略 `stock`。全量更新 SKU 列表时，已有条目必须回传详情中的 `skuId`，服务据此保留原 SKU ID、编码、状态及其库存关联；混合请求中未传 `skuId` 的条目按新增 SKU 处理并生成新 ID。若商品已有 SKU、但整个更新列表全部未传 `skuId`（旧版管理端或旧调用方），服务返回 `202014` 拒绝更新，避免无法区分编辑与全部替换而误断库存关联；此时需刷新页面或升级调用方。商品数据与 `t_inventory_init_task` 在同一本地事务提交，`InventoryInitRetryScheduler` 异步扫描待执行任务并调用库存服务，失败按指数退避持续重试，不阻塞商品创建响应。同一 SKU 和仓库重复初始化幂等返回，不覆盖已有库存；多实例重复调度也可安全收敛。
 
 ### 2.5 认证与鉴权（JWT + RBAC）
 
@@ -169,11 +177,14 @@ ProductApiFacade ──► AppService（用例编排）
 ### 3.2 编译与测试
 
 ```bash
-# 全量编译 + 测试（8 个 reactor 模块）
+# 全量编译 + 测试（14 个 reactor 模块）
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw verify
 
 # 只构建商品服务及其上游依赖
 ./mvnw -pl coremall-product/coremall-product-provider -am clean package
+
+# 只构建库存服务及其上游依赖
+./mvnw -pl coremall-inventory/coremall-inventory-provider -am clean package
 
 # 只构建认证服务及其上游依赖
 ./mvnw -pl coremall-auth -am clean package
@@ -199,9 +210,9 @@ cd deploy/docker-compose
 
 `deploy.sh` 已吸收原 `init.sh` 的职责：首次运行自动生成 `.env.<ENV>`、secrets、Nacos 建表脚本、RocketMQ broker 配置与 Docker 网络；已存在的 env 文件只补齐新增必填项，不覆盖原密码。中间件通过 Compose 收敛更新，应用按「模块源码 + 全部 POM + Dockerfile + 编排/env」的 SHA-256 增量部署：哈希未变化、镜像存在且容器运行中时跳过，否则重新构建并重建容器。部署状态保存在 `.deploy-state/`（已 gitignore）。
 
-中间件清单：MySQL（同实例承载 `mall_product`、`mall_user`、`mall_auth`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana、Filebeat。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。Filebeat 挂载 `/var/lib/docker/containers` 与 docker.sock，采集所有容器标准输出写入 Elasticsearch（索引 `filebeat-*`，按 `container.name` 区分服务），不暴露宿主端口。
+中间件清单：MySQL（同实例承载 `mall_product`、`mall_user`、`mall_auth`、`mall_inventory`）、独立 MySQL（Nacos 库）、Redis、Nacos、RocketMQ NameServer/Broker/Dashboard、Elasticsearch、Kibana、Filebeat。容器间通过 `coremall-net` 桥接网络通信，数据存于 Docker 命名卷。Filebeat 挂载 `/var/lib/docker/containers` 与 docker.sock，采集所有容器标准输出写入 Elasticsearch（索引 `filebeat-*`，按 `container.name` 区分服务），不暴露宿主端口。
 
-> MySQL 数据卷初始化后，`init-sql/` 不会自动重跑。新增库表（如 `mall_auth`）需手动导入对应 SQL，不能依赖重新执行 `deploy.sh`。
+> MySQL 数据卷初始化后，`init-sql/` 不会自动重跑。新增库表或字段需手动导入对应 SQL，不能依赖重新执行 `deploy.sh`：商品库需执行 `08-product-inventory-init-task.sql`；库存库需执行 `07-inventory-schema.sql`，已导入旧版 07 的环境再执行 `09-inventory-flow-idempotency.sql` 补唯一索引。手动导入后如遇 `coremall_rw` 权限不足，还需执行脚本中的 `GRANT` 语句。若历史库存流水已存在重复订单操作，09 的唯一索引创建会失败，需先人工核对重复数据。
 
 ### 3.4 本地 IDE / Maven 启动应用
 
@@ -228,6 +239,18 @@ REDIS_PASSWORD=<.env.dev 中的 REDIS_PASSWORD> \
 ```
 
 启动成功标志：日志出现 `Started ProductProviderApplication`，`curl http://localhost:8082/actuator/health` 返回 `{"status":"UP"}`，服务自动注册到 Nacos。
+
+库存服务（端口 8086，Dubbo Triple 50054）：
+
+```bash
+cd coremall-inventory/coremall-inventory-provider
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
+MYSQL_PASSWORD=<.env.dev 中的 MYSQL_PASSWORD> \
+NACOS_PASSWORD=<.env.dev 中的 NACOS_PASSWORD> \
+../../mvnw spring-boot:run
+```
+
+启动成功标志：日志出现 `Started InventoryProviderApplication`，`curl http://localhost:8086/actuator/health` 返回 `{"status":"UP"}`。库存库需先导入 `deploy/docker-compose/init-sql/07-inventory-schema.sql`；已导入旧版 07 的环境还需执行 `09-inventory-flow-idempotency.sql`。商品服务的库存初始化重试依赖商品库中的 `t_inventory_init_task`，别忘记执行 `08-product-inventory-init-task.sql`。已有 MySQL 数据卷不会自动重跑初始化脚本。
 
 认证服务：
 
@@ -277,7 +300,7 @@ docker compose --env-file .env.dev -f docker-compose.middleware.yml \
 | 变量 | 用途 | 默认值 |
 |---|---|---|
 | `SPRING_PROFILES_ACTIVE` | 容器内 Spring profile，由 env 文件驱动：`.env.dev` 为 dev（Swagger 开放、DEBUG/SQL 日志、全量采样），`.env.prod` 为 prod；compose 缺省回退 prod | dev（`.env.example`）/ prod（未设置时） |
-| `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 应用数据源（商品库/用户库同实例，账号 `coremall_rw` 同时授权两库） | localhost:3306 / mall_product / coremall_rw |
+| `MYSQL_HOST/PORT/DB/USER/PASSWORD` | 应用数据源（各业务库位于同一 MySQL 实例，账号 `coremall_rw` 需具有对应库权限；`MYSQL_DB` 供支持该变量的服务覆盖库名） | localhost:3306；商品库 mall_product、库存库 mall_inventory；用户 coremall_rw |
 | `JWT_SECRET` | JWT HS256 签名密钥，至少 32 字节；认证服务签发与 bff-admin 验签必须使用同一值 | 两个服务的 dev profile 内置相同本地默认值，prod 必须经环境变量注入 |
 | `REDIS_HOST/PORT/PASSWORD` | 缓存连接 | localhost:6379 |
 | `NACOS_HOST/PORT/USERNAME/PASSWORD` | Dubbo 注册/配置中心及认证 | localhost:8848 / nacos / nacos |
@@ -316,7 +339,7 @@ Filebeat 以容器日志输入采集 Docker json-file 日志，经 `add_docker_m
 
 ### 4.1 构建应用镜像
 
-仓库根目录提供统一的多阶段 `Dockerfile`（构建上下文必须是仓库根目录），通过 `MODULE_PATH` 选择 reactor 模块，四个应用共用：
+仓库根目录提供统一的多阶段 `Dockerfile`（构建上下文必须是仓库根目录），通过 `MODULE_PATH` 选择 reactor 模块，各应用共用：
 
 ```bash
 # 商品服务
@@ -326,6 +349,10 @@ docker build --build-arg MODULE_PATH=coremall-product/coremall-product-provider 
 # 用户中心
 docker build --build-arg MODULE_PATH=coremall-user/coremall-user-provider \
   -t coremall/coremall-user-provider:1.0.0 .
+
+# 库存服务
+docker build --build-arg MODULE_PATH=coremall-inventory/coremall-inventory-provider \
+  -t coremall/coremall-inventory-provider:1.0.0 .
 
 # 认证服务
 docker build --build-arg MODULE_PATH=coremall-auth \
@@ -341,7 +368,7 @@ docker build --build-arg MODULE_PATH=coremall-bff/coremall-bff-admin \
 - 构建层 `maven:3.9.9-eclipse-temurin-21` 内完成 reactor 构建，运行层 `eclipse-temurin:21-jre-jammy` 只含 jar；Maven 仓库使用 BuildKit cache mount 复用依赖
 - 构建层通过 `docker/maven-settings.xml` 配置阿里云 Maven 公共代理，避免容器内直连 Maven Central 过慢；该文件只含镜像地址、无凭据
 - 非 root 用户运行并创建可写家目录，内置 `HEALTHCHECK` 探测 `/actuator/health`
-- 端口：product-provider 8082/50052，user-provider 8085/50053/22225，auth 8084，bff-admin 9801/22224
+- 端口：product-provider 8082/50052，user-provider 8085/50053/22225，inventory-provider 8086/50054/22227，auth 8084，bff-admin 9801/22224
 
 ### 4.2 Docker Compose 部署应用
 
@@ -356,6 +383,8 @@ cd deploy/docker-compose
 `docker-compose.app.yml` 复用外部网络 `coremall-net`，通过容器名访问中间件（如 `coremall-mysql-product`、`coremall-nacos`），镜像标签由 `APP_VERSION` 控制。容器的 Spring profile 由 env 文件中的 `SPRING_PROFILES_ACTIVE` 决定：`.env.dev` 起的是 dev 容器（Swagger 免认证、DEBUG/SQL 日志、全量采样），生产环境改用 `.env.prod`（prod profile，Swagger 需认证、INFO 日志）。dev profile 的中间件地址使用 `${ENV:localhost}` 形式占位符，IDE 运行无环境变量时回退 localhost，容器内由 compose 注入服务名，一套配置两种场景通用。
 
 宿主端口可用 `PRODUCT_HTTP_PORT`、`USER_HTTP_PORT`、`AUTH_HTTP_PORT`、`BFF_HTTP_PORT` 等变量覆盖，默认值见 compose 文件。
+
+> 当前 `docker-compose.app.yml` 编排 product、user、auth、bff-admin 四个应用，尚未纳入 inventory-provider；库存服务可先按 3.4 在 IDE/Maven 中启动，或使用 4.1 的镜像单独运行。`healthcheck.sh` 的应用检查也暂不包含库存服务。
 
 两套编排职责分离：
 
@@ -404,11 +433,12 @@ kubectl apply -k deploy/kubernetes/overlays/prod
 |---|---|---|
 | 8082 | coremall-product-provider HTTP / actuator | Dubbo 服务提供方 |
 | 8085 | coremall-user-provider HTTP / actuator | 用户、权限、地址等 Dubbo 服务 |
+| 8086 | coremall-inventory-provider HTTP / actuator | 库存初始化、锁定、释放、确认与查询 |
 | 8084 | coremall-auth HTTP / actuator | 认证服务，管理员登录入口 `/api/auth/admin/login` |
 | 9801 | coremall-bff-admin HTTP / actuator | 管理端 BFF，Dubbo 消费方，JWT/RBAC 鉴权入口 |
-| 50052 / 50053 | Dubbo Triple | 分别对应 product-provider / user-provider |
-| 22224 / 22225 | Dubbo QoS | 分别对应 bff-admin / user-provider |
-| 3306 | MySQL（`mall_product` / `mall_user` / `mall_auth`） | |
+| 50052 / 50053 / 50054 | Dubbo Triple | 分别对应 product-provider / user-provider / inventory-provider |
+| 22224 / 22225 / 22227 | Dubbo QoS | 分别对应 bff-admin / user-provider / inventory-provider；inventory dev 关闭 QoS |
+| 3306 | MySQL（`mall_product` / `mall_user` / `mall_auth` / `mall_inventory`） | |
 | 6379 | Redis | |
 | 8848 / 9848 / 9849 | Nacos HTTP / gRPC 主 / gRPC 备 | |
 | 9876 | RocketMQ NameServer | |
