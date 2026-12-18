@@ -41,12 +41,12 @@ class InventoryLockAppServiceTest {
 
     @Test
     void lock_should_deduct_available_and_increase_locked() {
-        when(flowMapper.countByOrderAndOperation(1000L, 10001L, "LOCK"))
-                .thenReturn(0L);
         Inventory inv = Inventory.reconstitute(
                 1L, new SkuId(10001L), 0L, 100, 0, 0, 5);
         when(inventoryRepository.findBySkuIdForUpdate(new SkuId(10001L), 0L))
                 .thenReturn(Optional.of(inv));
+        when(flowMapper.selectOrderOperationIdForUpdate(1000L, 1L, "LOCK"))
+                .thenReturn(null);
         when(idGen.nextId()).thenReturn(99999L);
 
         StockOperationResponse resp = service.lock(
@@ -62,12 +62,12 @@ class InventoryLockAppServiceTest {
 
     @Test
     void lock_should_return_idempotent_when_already_locked() {
-        when(flowMapper.countByOrderAndOperation(1000L, 10001L, "LOCK"))
-                .thenReturn(1L);
         Inventory inv = Inventory.reconstitute(
                 1L, new SkuId(10001L), 0L, 90, 10, 0, 5);
-        when(inventoryRepository.findBySkuId(new SkuId(10001L), 0L))
+        when(inventoryRepository.findBySkuIdForUpdate(new SkuId(10001L), 0L))
                 .thenReturn(Optional.of(inv));
+        when(flowMapper.selectOrderOperationIdForUpdate(1000L, 1L, "LOCK"))
+                .thenReturn(999L);
 
         StockOperationResponse resp = service.lock(
                 new LockStockRequest(10001L, 10, 1000L, 0L));
@@ -81,12 +81,12 @@ class InventoryLockAppServiceTest {
 
     @Test
     void lock_should_throw_when_insufficient() {
-        when(flowMapper.countByOrderAndOperation(1000L, 10001L, "LOCK"))
-                .thenReturn(0L);
         Inventory inv = Inventory.reconstitute(
                 1L, new SkuId(10001L), 0L, 5, 0, 0, 0);
         when(inventoryRepository.findBySkuIdForUpdate(new SkuId(10001L), 0L))
                 .thenReturn(Optional.of(inv));
+        when(flowMapper.selectOrderOperationIdForUpdate(1000L, 1L, "LOCK"))
+                .thenReturn(null);
 
         assertThatThrownBy(() -> service.lock(
                 new LockStockRequest(10001L, 10, 1000L, 0L)))
@@ -99,8 +99,6 @@ class InventoryLockAppServiceTest {
 
     @Test
     void lock_should_throw_when_inventory_not_found() {
-        when(flowMapper.countByOrderAndOperation(1000L, 99999L, "LOCK"))
-                .thenReturn(0L);
         when(inventoryRepository.findBySkuIdForUpdate(new SkuId(99999L), 0L))
                 .thenReturn(Optional.empty());
 

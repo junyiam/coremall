@@ -3,7 +3,6 @@ package com.juny.coremall.inventory.provider.application.service;
 
 import com.juny.coremall.comm.auth.AuthConstants;
 import com.juny.coremall.comm.exception.BizException;
-import com.juny.coremall.comm.exception.SystemException;
 import com.juny.coremall.comm.id.SnowflakeIdGenerator;
 import com.juny.coremall.inventory.api.dto.request.ReleaseStockRequest;
 import com.juny.coremall.inventory.api.dto.response.StockOperationResponse;
@@ -40,22 +39,17 @@ public class InventoryReleaseAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public StockOperationResponse release(ReleaseStockRequest request) {
-        if (flowMapper.countByOrderAndOperation(
-                request.orderId(), request.skuId(),
-                StockOperationType.RELEASE.name()) > 0) {
-            Inventory inv = inventoryRepository.findBySkuId(
-                            new SkuId(request.skuId()), request.warehouseId())
-                    .orElseThrow(() ->
-                            new SystemException(InventoryErrorCode.INVENTORY_DB_ERROR));
-            return new StockOperationResponse(
-                    inv.getSkuId().value(), inv.getAvailableStock(),
-                    inv.getLockedStock(), inv.getSoldStock(), true);
-        }
-
         Inventory inv = inventoryRepository.findBySkuIdForUpdate(
                         new SkuId(request.skuId()), request.warehouseId())
                 .orElseThrow(() ->
                         new BizException(InventoryErrorCode.INVENTORY_NOT_FOUND));
+
+        if (flowMapper.selectOrderOperationIdForUpdate(
+                request.orderId(), inv.getId(), StockOperationType.RELEASE.name()) != null) {
+            return new StockOperationResponse(
+                    inv.getSkuId().value(), inv.getAvailableStock(),
+                    inv.getLockedStock(), inv.getSoldStock(), true);
+        }
 
         try {
             inv.release(request.quantity());

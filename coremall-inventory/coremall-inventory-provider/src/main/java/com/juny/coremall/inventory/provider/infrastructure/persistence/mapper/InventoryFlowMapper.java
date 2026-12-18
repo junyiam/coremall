@@ -16,16 +16,18 @@ import org.apache.ibatis.annotations.Select;
 public interface InventoryFlowMapper extends BaseMapper<InventoryFlowPO> {
 
     /**
-     * 检查同一订单对同一 SKU 的某类操作是否已执行过（幂等判断）
+     * 在持有库存行锁后做当前读，确认同一订单、库存记录和操作类型是否已执行。
+     * FOR UPDATE 避免可重复读快照看不到并发事务刚提交的流水。
      */
     @Select("""
-            SELECT COUNT(1) FROM t_inventory_flow
-            WHERE order_id = #{orderId} AND sku_id = #{skuId}
+            SELECT id FROM t_inventory_flow
+            WHERE order_id = #{orderId} AND inventory_id = #{inventoryId}
               AND operation_type = #{operationType}
+            LIMIT 1 FOR UPDATE
             """)
-    long countByOrderAndOperation(@Param("orderId") Long orderId,
-                                  @Param("skuId") Long skuId,
-                                  @Param("operationType") String operationType);
+    Long selectOrderOperationIdForUpdate(@Param("orderId") Long orderId,
+                                         @Param("inventoryId") Long inventoryId,
+                                         @Param("operationType") String operationType);
 
 
     /**

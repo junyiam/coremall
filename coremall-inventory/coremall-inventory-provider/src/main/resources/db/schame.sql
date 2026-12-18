@@ -35,7 +35,7 @@ CREATE TABLE `t_inventory_flow`
     `created_at`     DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (`id`),
     KEY              `idx_sku_time` (`sku_id`, `created_at` DESC),
-    KEY              `idx_order_id` (`order_id`),
+    UNIQUE KEY       `uk_order_inventory_operation` (`order_id`, `inventory_id`, `operation_type`),
     KEY              `idx_operation_time` (`operation_type`, `created_at` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   ROW_FORMAT=DYNAMIC COMMENT='库存流水表';

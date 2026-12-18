@@ -3,7 +3,6 @@ package com.juny.coremall.inventory.provider.application.service;
 
 import com.juny.coremall.comm.auth.AuthConstants;
 import com.juny.coremall.comm.exception.BizException;
-import com.juny.coremall.comm.exception.SystemException;
 import com.juny.coremall.comm.id.SnowflakeIdGenerator;
 import com.juny.coremall.inventory.api.dto.request.ConfirmStockRequest;
 import com.juny.coremall.inventory.api.dto.response.StockOperationResponse;
@@ -40,22 +39,17 @@ public class InventoryConfirmAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public StockOperationResponse confirm(ConfirmStockRequest request) {
-        if (flowMapper.countByOrderAndOperation(
-                request.orderId(), request.skuId(),
-                StockOperationType.CONFIRM.name()) > 0) {
-            Inventory env = inventoryRepository.findBySkuId(
-                            new SkuId(request.skuId()), request.warehouseId())
-                    .orElseThrow(() ->
-                            new SystemException(InventoryErrorCode.INVENTORY_DB_ERROR));
-            return new StockOperationResponse(
-                    env.getSkuId().value(), env.getAvailableStock(),
-                    env.getLockedStock(), env.getSoldStock(), true);
-        }
-
         Inventory inv = inventoryRepository.findBySkuIdForUpdate(
                         new SkuId(request.skuId()), request.warehouseId())
                 .orElseThrow(() ->
                         new BizException(InventoryErrorCode.INVENTORY_NOT_FOUND));
+
+        if (flowMapper.selectOrderOperationIdForUpdate(
+                request.orderId(), inv.getId(), StockOperationType.CONFIRM.name()) != null) {
+            return new StockOperationResponse(
+                    inv.getSkuId().value(), inv.getAvailableStock(),
+                    inv.getLockedStock(), inv.getSoldStock(), true);
+        }
 
         try {
             inv.confirm(request.quantity());

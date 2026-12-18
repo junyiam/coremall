@@ -3,7 +3,6 @@ package com.juny.coremall.inventory.provider.application.service;
 
 import com.juny.coremall.comm.auth.AuthConstants;
 import com.juny.coremall.comm.exception.BizException;
-import com.juny.coremall.comm.exception.SystemException;
 import com.juny.coremall.comm.id.SnowflakeIdGenerator;
 import com.juny.coremall.inventory.api.dto.request.LockStockRequest;
 import com.juny.coremall.inventory.api.dto.response.StockOperationResponse;
@@ -41,14 +40,15 @@ public class InventoryLockAppService {
      */
     @Transactional(rollbackFor = Exception.class)
     public StockOperationResponse lock(LockStockRequest request) {
-        // 1. 幂等判断
-        if (flowMapper.countByOrderAndOperation(
-                request.orderId(), request.skuId(),
-                StockOperationType.LOCK.name()) > 0) {
-            Inventory inv = inventoryRepository.findBySkuId(
-                            new SkuId(request.skuId()), request.warehouseId())
-                    .orElseThrow(() ->
-                            new SystemException(InventoryErrorCode.INVENTORY_DB_ERROR));
+        // 1. 先锁库存行，串行化同一 SKU + 仓库的订单操作
+        Inventory inv = inventoryRepository.findBySkuIdForUpdate(
+                        new SkuId(request.skuId()), request.warehouseId())
+                .orElseThrow(() ->
+                        new BizException(InventoryErrorCode.INVENTORY_NOT_FOUND));
+
+        // 2. 持有行锁后当前读检查幂等，避免并发请求在加锁前同时通过检查
+        if (flowMapper.selectOrderOperationIdForUpdate(
+                request.orderId(), inv.getId(), StockOperationType.LOCK.name()) != null) {
             log.info("lock idempotent hit, orderId={}, skuId={}",
                     request.orderId(), request.skuId());
             return new StockOperationResponse(
@@ -57,12 +57,6 @@ public class InventoryLockAppService {
                     inv.getLockedStock(),
                     inv.getSoldStock(), true);
         }
-
-        // 2. 加行锁查询
-        Inventory inv = inventoryRepository.findBySkuIdForUpdate(
-                        new SkuId(request.skuId()), request.warehouseId())
-                .orElseThrow(() ->
-                        new BizException(InventoryErrorCode.INVENTORY_NOT_FOUND));
 
         // 3. 领域层扣减
         try {
