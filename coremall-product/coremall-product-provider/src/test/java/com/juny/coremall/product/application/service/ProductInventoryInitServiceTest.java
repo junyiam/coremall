@@ -8,7 +8,6 @@ import com.juny.coremall.product.application.command.CreateProductCommand;
 import com.juny.coremall.product.application.command.UpdateProductCommand;
 import com.juny.coremall.product.application.port.BrandPort;
 import com.juny.coremall.product.application.port.CategoryPort;
-import com.juny.coremall.product.application.port.InventoryInitTaskRepository;
 import com.juny.coremall.product.application.port.ProductEventPublisher;
 import com.juny.coremall.product.domain.model.aggregate.Product;
 import com.juny.coremall.product.domain.model.aggregate.Sku;
@@ -21,6 +20,7 @@ import com.juny.coremall.product.domain.repository.ProductRepository;
 import com.juny.coremall.product.infrastructure.cache.ProductCacheRepository;
 import com.juny.coremall.product.infrastructure.id.ProductNoGenerator;
 import com.juny.coremall.product.infrastructure.id.SnowflakeIdGenerator;
+import com.juny.coremall.product.infrastructure.rpc.client.InventoryApiClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -37,12 +37,14 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class ProductInventoryInitTaskServiceTest {
+class ProductInventoryInitServiceTest {
 
     @Mock ProductRepository productRepository;
     @Mock CategoryPort categoryPort;
@@ -51,13 +53,13 @@ class ProductInventoryInitTaskServiceTest {
     @Mock ProductEventPublisher eventPublisher;
     @Mock SnowflakeIdGenerator idGen;
     @Mock ProductNoGenerator noGen;
-    @Mock InventoryInitTaskRepository taskRepository;
+    @Mock InventoryApiClient inventoryApiClient;
 
     @InjectMocks ProductCreateAppService createService;
     @InjectMocks ProductUpdateAppService updateService;
 
     @Test
-    void create_should_persist_init_task_with_requested_stock() {
+    void create_should_initialize_inventory_with_requested_stock() {
         when(categoryPort.getById(1L)).thenReturn(new CategoryDTO(1L, "1", "分类"));
         when(noGen.nextProductNo()).thenReturn("P20261218000001");
         when(idGen.nextId()).thenReturn(11L, 1L);
@@ -65,23 +67,12 @@ class ProductInventoryInitTaskServiceTest {
         createService.createProduct(new CreateProductCommand(
                 "商品", 1L, null, List.of(sku(null, "新SKU", "10.00", 10))));
 
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<InventoryInitTaskRepository.Task>> captor =
-                ArgumentCaptor.forClass(List.class);
-        verify(taskRepository).saveAll(captor.capture());
-        assertThat(captor.getValue()).hasSize(1);
-        InventoryInitTaskRepository.Task task = captor.getValue().getFirst();
-        assertThat(task.productId()).isEqualTo(1L);
-        assertThat(task.skuId()).isEqualTo(11L);
-        assertThat(task.initialStock()).isEqualTo(10);
-        assertThat(task.warehouseId()).isZero();
+        verify(inventoryApiClient).initializeStock(11L, 10, 0L);
     }
 
     @Test
-    void update_should_keep_existing_sku_id_and_only_enqueue_new_sku() {
-        Sku existing = Sku.reconstitute(11L, "P20261218000001-000011", "旧SKU",
-                Money.of(new BigDecimal("10.00")), null, null,
-                SkuStatus.OFF_SHELF, Map.of());
+    void update_should_keep_existing_sku_id_and_only_initialize_new_sku() {
+        Sku existing = existingSku();
         LocalDateTime now = LocalDateTime.now();
         Product product = Product.reconstitute(
                 new ProductId(1L), "P20261218000001", "商品", 1L,
@@ -104,25 +95,16 @@ class ProductInventoryInitTaskServiceTest {
         assertThat(productCaptor.getValue().getSkus().getFirst().getStatus())
                 .isEqualTo(SkuStatus.OFF_SHELF);
 
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<InventoryInitTaskRepository.Task>> captor =
-                ArgumentCaptor.forClass(List.class);
-        verify(taskRepository).saveAll(captor.capture());
-        assertThat(captor.getValue()).hasSize(1);
-        assertThat(captor.getValue().getFirst().skuId()).isEqualTo(22L);
-        assertThat(captor.getValue().getFirst().initialStock()).isEqualTo(7);
+        verify(inventoryApiClient).initializeStock(22L, 7, 0L);
+        verify(inventoryApiClient, never()).initializeStock(11L, 999, 0L);
     }
 
     @Test
     void update_should_reject_legacy_payload_without_any_sku_id() {
-        Sku existing = Sku.reconstitute(11L, "P20261218000001-000011", "旧SKU",
-                Money.of(new BigDecimal("10.00")), null, null,
-                SkuStatus.OFF_SHELF, Map.of());
-        LocalDateTime now = LocalDateTime.now();
         Product product = Product.reconstitute(
                 new ProductId(1L), "P20261218000001", "商品", 1L,
                 CategoryPath.of("1"), null, ProductStatus.OFF_SHELF,
-                List.of(existing), now, now);
+                List.of(existingSku()), LocalDateTime.now(), LocalDateTime.now());
         when(productRepository.findById(new ProductId(1L))).thenReturn(Optional.of(product));
 
         assertThatThrownBy(() -> updateService.updateProduct(new UpdateProductCommand(
@@ -133,7 +115,14 @@ class ProductInventoryInitTaskServiceTest {
                         .isEqualTo(ProductErrorCode.SKU_ID_REQUIRED));
 
         verify(productRepository, never()).update(any());
-        verify(taskRepository, never()).saveAll(any());
+        verify(inventoryApiClient, never())
+                .initializeStock(anyLong(), anyInt(), any());
+    }
+
+    private Sku existingSku() {
+        return Sku.reconstitute(11L, "P20261218000001-000011", "旧SKU",
+                Money.of(new BigDecimal("10.00")), null, null,
+                SkuStatus.OFF_SHELF, Map.of());
     }
 
     private SkuDTO sku(Long skuId, String name, String price, Integer stock) {

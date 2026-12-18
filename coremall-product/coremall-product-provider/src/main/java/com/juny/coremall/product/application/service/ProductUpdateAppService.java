@@ -11,7 +11,6 @@ import com.juny.coremall.product.application.assembler.ProductAssembler;
 import com.juny.coremall.product.application.command.UpdateProductCommand;
 import com.juny.coremall.product.application.port.BrandPort;
 import com.juny.coremall.product.application.port.CategoryPort;
-import com.juny.coremall.product.application.port.InventoryInitTaskRepository;
 import com.juny.coremall.product.application.port.ProductEventPublisher;
 import com.juny.coremall.product.domain.model.aggregate.Product;
 import com.juny.coremall.product.domain.model.aggregate.Sku;
@@ -21,10 +20,13 @@ import com.juny.coremall.product.domain.model.valueobject.ProductId;
 import com.juny.coremall.product.domain.repository.ProductRepository;
 import com.juny.coremall.product.infrastructure.cache.ProductCacheRepository;
 import com.juny.coremall.product.infrastructure.id.SnowflakeIdGenerator;
+import com.juny.coremall.product.infrastructure.rpc.client.InventoryApiClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -49,7 +51,7 @@ public class ProductUpdateAppService {
     private final ProductCacheRepository cacheRepository;
     private final ProductEventPublisher eventPublisher;
     private final SnowflakeIdGenerator idGen;
-    private final InventoryInitTaskRepository inventoryInitTaskRepository;
+    private final InventoryApiClient inventoryApiClient;
 
     @Transactional(rollbackFor = Exception.class)
     public ProductDetailResponse updateProduct(UpdateProductCommand cmd) {
@@ -81,7 +83,7 @@ public class ProductUpdateAppService {
 
         // 5. SKU 全量替换：已有 ID 必须保留，避免库存与 SKU 的关联被切断；
         //    未传 ID 的条目视为新增 SKU，并为其创建库存初始化任务。
-        List<InventoryInitTaskRepository.Task> initTasks = new ArrayList<>();
+        List<NewSkuStock> newSkuStocks = new ArrayList<>();
         if (cmd.skus() != null) {
             boolean anySkuIdProvided = cmd.skus().stream()
                     .anyMatch(s -> s.skuId() != null);
@@ -126,24 +128,59 @@ public class ProductUpdateAppService {
                     newSkus.add(Sku.create(
                             s.skuName(), Money.of(s.price()), marketPrice,
                             s.skuImage(), s.attributes(), skuId, skuCode));
-                    initTasks.add(InventoryInitTaskRepository.Task.pending(
-                            product.getId().value(), skuId, s.stock()));
+                    newSkuStocks.add(new NewSkuStock(skuId,
+                            s.stock() == null ? 0 : s.stock()));
                 }
             }
             product.updateSkus(newSkus);
         }
 
-        // 6. 商品与新增 SKU 的库存初始化任务在同一事务落库
+        // 6. 落库后，在事务提交时初始化新增 SKU 的库存
         productRepository.update(product);
-        if (!initTasks.isEmpty()) {
-            inventoryInitTaskRepository.saveAll(initTasks);
-        }
+        registerInventoryInitAfterCommit(product.getId().value(), newSkuStocks);
 
         // 7. 缓存失效 + 事件发布
         cacheRepository.evict(product.getId().value());
         eventPublisher.publishProductUpdated(product.getId().value());
 
         return ProductAssembler.INSTANCE.toDetailResponse(product);
+    }
+
+    /**
+     * 新增 SKU 的库存初始化同样在商品事务提交后执行；失败仅记录日志，不回滚商品更新。
+     */
+    private void registerInventoryInitAfterCommit(Long productId, List<NewSkuStock> newSkuStocks) {
+        if (newSkuStocks.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            initInventory(productId, newSkuStocks);
+                        }
+                    });
+        } else {
+            initInventory(productId, newSkuStocks);
+        }
+    }
+
+    private void initInventory(Long productId, List<NewSkuStock> newSkuStocks) {
+        for (NewSkuStock skuStock : newSkuStocks) {
+            try {
+                inventoryApiClient.initializeStock(skuStock.skuId(), skuStock.initialStock(), 0L);
+                log.info("inventory initialized, productId={}, skuId={}, stock={}",
+                        productId, skuStock.skuId(), skuStock.initialStock());
+            } catch (Exception e) {
+                log.error("initialize stock failed, productId={}, skuId={}, stock={}",
+                        productId, skuStock.skuId(), skuStock.initialStock(), e);
+                // 商品更新已提交；当前无自动重试，需人工对账补偿
+            }
+        }
+    }
+
+    private record NewSkuStock(Long skuId, int initialStock) {
     }
 
     private String generateSkuCode(String productNo, Long skuId) {

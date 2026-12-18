@@ -12,7 +12,6 @@ import com.juny.coremall.product.application.assembler.ProductAssembler;
 import com.juny.coremall.product.application.command.CreateProductCommand;
 import com.juny.coremall.product.application.port.BrandPort;
 import com.juny.coremall.product.application.port.CategoryPort;
-import com.juny.coremall.product.application.port.InventoryInitTaskRepository;
 import com.juny.coremall.product.application.port.ProductEventPublisher;
 import com.juny.coremall.product.domain.model.aggregate.Product;
 import com.juny.coremall.product.domain.model.aggregate.Sku;
@@ -23,11 +22,14 @@ import com.juny.coremall.product.domain.repository.ProductRepository;
 import com.juny.coremall.product.infrastructure.cache.ProductCacheRepository;
 import com.juny.coremall.product.infrastructure.id.ProductNoGenerator;
 import com.juny.coremall.product.infrastructure.id.SnowflakeIdGenerator;
+import com.juny.coremall.product.infrastructure.rpc.client.InventoryApiClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +50,7 @@ public class ProductCreateAppService {
     private final ProductEventPublisher eventPublisher;
     private final SnowflakeIdGenerator idGen;
     private final ProductNoGenerator noGen;
-    private final InventoryInitTaskRepository inventoryInitTaskRepository;
+    private final InventoryApiClient inventoryApiClient;
 
     @Transactional(rollbackFor = Exception.class)
     public ProductDetailResponse createProduct(CreateProductCommand cmd) {
@@ -87,8 +89,8 @@ public class ProductCreateAppService {
         // 6. 落库：product_no 唯一索引冲突时重新生成编码并重试一次
         product = persistWithRetry(product, cmd.skus());
 
-        // 7. 库存初始化任务与商品在同一事务落库，由后台调度器可靠执行
-        enqueueInventoryInitTasks(product, cmd.skus());
+        // 7. 注册库存初始化回调（事务提交后执行）
+        registerInventoryInitAfterCommit(product, cmd.skus());
 
         // 8. 缓存失效与事件发布（事务提交后由监听器执行）
         cacheRepository.evict(product.getId().value());
@@ -154,18 +156,45 @@ public class ProductCreateAppService {
     }
 
     /**
-     * 按 SKU 列表顺序与请求中的 stock 配对，为每个新 SKU 创建初始化任务。
-     * 任务写入失败会随商品事务一起回滚，不会产生无任务的商品。
+     * 注册库存初始化回调。
+     * 事务提交后执行，事务回滚时不执行。
      */
-    private void enqueueInventoryInitTasks(Product product, List<SkuDTO> skusDTOs) {
-        List<Sku> skus = product.getSkus();
-        List<InventoryInitTaskRepository.Task> tasks = new ArrayList<>(skus.size());
-        for (int i = 0; i < skus.size(); i++) {
-            Integer initialStock = i < skusDTOs.size() ? skusDTOs.get(i).stock() : 0;
-            tasks.add(InventoryInitTaskRepository.Task.pending(
-                    product.getId().value(), skus.get(i).getId(), initialStock));
+    private void registerInventoryInitAfterCommit(Product product, List<SkuDTO> skusDTOs) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            initInventory(product, skusDTOs);
+                        }
+                    }
+            );
+        } else {
+            // 理论上 @Transactional 方法内一定在事务中，此分支为防御性兜底
+            initInventory(product, skusDTOs);
         }
-        inventoryInitTaskRepository.saveAll(tasks);
+    }
+
+    /**
+     * 初始化库存。按 SKU 列表顺序与 SkuDTO 列表配对，取 SkuDTO.stock 作为初始库存。
+     * 单个 SKU 初始化失败不影响其他 SKU，也不回滚商品创建；当前仅记录日志。
+     */
+    private void initInventory(Product product, List<SkuDTO> skusDTOs) {
+        List<Sku> skus = product.getSkus();
+        for (int i = 0; i < skus.size(); i++) {
+            Sku sku = skus.get(i);
+            int initialStock = (i < skusDTOs.size() && skusDTOs.get(i).stock() != null)
+                    ? skusDTOs.get(i).stock() : 0;
+            try {
+                inventoryApiClient.initializeStock(sku.getId(), initialStock, 0L);
+                log.info("inventory initialized, productId={}, skuId={}, stock={}",
+                        product.getId().value(), sku.getId(), initialStock);
+            } catch (Exception e) {
+                log.error("initialize stock failed, productId={}, skuId={}, stock={}",
+                        product.getId().value(), sku.getId(), initialStock, e);
+                // 不回滚商品创建：商品已落库；当前无自动重试，需人工对账补偿
+            }
+        }
     }
 
     /**
