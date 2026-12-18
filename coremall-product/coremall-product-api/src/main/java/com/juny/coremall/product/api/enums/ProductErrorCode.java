@@ -27,6 +27,7 @@ public enum ProductErrorCode implements ErrorCode {
     CATEGORY_NOT_FOUND  ("202011", 404, "所选商品类目不存在", LogLevel.WARN, false),
     BRAND_NOT_FOUND     ("202012", 404, "所选商品品牌不存在", LogLevel.WARN, false),
     PRODUCT_NOT_ON_SHELF ("202013", 409, "商品尚未上架，无法下架", LogLevel.WARN, false),
+    SKU_ID_REQUIRED("202014", 409, "SKU信息已变更，请刷新商品详情后重试", LogLevel.WARN, false),
 
     // ===== 系统错误（3xxxxx） =====
     PRODUCT_DB_ERROR("302001", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
@@ -34,8 +35,9 @@ public enum ProductErrorCode implements ErrorCode {
     PRODUCT_ID_GENERATE_FAILED("302003", 500, "系统繁忙，请稍后重试", LogLevel.ERROR, true),
 
     // ===== 第三方/下游错误（4xxxxx） =====
-    INVENTORY_SERVICE_TIMEOUT("402001", 504, "服务暂不可用，请稍后重试", LogLevel.ERROR, true),
-    CATEGORY_SERVICE_ERROR("402002", 503, "服务暂不可用，请稍后重试", LogLevel.ERROR, true);
+    INVENTORY_SERVICE_TIMEOUT("402001", 504, "调库存中心超时", LogLevel.ERROR, true),
+    CATEGORY_SERVICE_ERROR("402002", 503, "服务暂不可用，请稍后重试", LogLevel.ERROR, true),
+    INVENTORY_SERVICE_UNAVAILABLE("402003", 503, "库存服务暂时不可用",     LogLevel.ERROR, true);
 
     private final String code;
     private final int httpStatus;

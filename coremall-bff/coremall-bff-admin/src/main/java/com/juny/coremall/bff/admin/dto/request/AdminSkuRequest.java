@@ -11,6 +11,10 @@ import java.util.Map;
  * Created by jun.Y on 2026/12/12
  */
 public record AdminSkuRequest(
+        // 编辑时回传已有 SKU ID；新增 SKU 时为空
+        @Positive(message = "SKU ID必须为正数")
+        Long skuId,
+
         @NotBlank(message = "SKU名称不能为空")
         @Size(max = 128)
         String skuName,
@@ -26,6 +30,10 @@ public record AdminSkuRequest(
 
         @Size(max = 512, message = "SKU图片URL不能超过512字符")
         String skuImage,
+
+        // 初始库存。创建商品或新增 SKU 时生效，更新已有 SKU 时忽略
+        @Min(value = 0, message = "初始库存不能为负数")
+        Integer stock,
 
         @Size(max = 20)
         Map<String, String> attributes

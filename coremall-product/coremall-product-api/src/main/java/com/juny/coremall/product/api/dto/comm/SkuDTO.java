@@ -1,10 +1,6 @@
 package com.juny.coremall.product.api.dto.comm;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -15,6 +11,10 @@ import java.util.Map;
  * Created by jun.Y on 2026/12/10
  */
 public record SkuDTO(
+        // 更新时回传已有 SKU ID；为空表示新增 SKU，创建商品时忽略客户端传入值
+        @Positive(message = "SKU ID必须为正数")
+        Long skuId,
+
         @NotBlank(message = "SKU名称不能为空")
         @Size(max = 128, message = "SKU名称不能超过128字符")
         String skuName,
@@ -30,6 +30,10 @@ public record SkuDTO(
 
         @Size(max = 512, message = "SKU图片URL不能超过512字符")
         String skuImage,
+
+        // 初始库存。创建商品或新增 SKU 时生效，更新已有 SKU 时忽略
+        @Min(value = 0, message = "初始库存不能为负数")
+        Integer stock,
 
         @Size(max = 20, message = "规格属性不能超过20项")
         Map<String, String> attributes

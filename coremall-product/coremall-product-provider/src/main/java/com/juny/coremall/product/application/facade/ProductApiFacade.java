@@ -20,6 +20,9 @@ import org.apache.dubbo.config.annotation.DubboService;
 import org.apache.dubbo.config.annotation.Method;
 import org.slf4j.MDC;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -48,6 +51,7 @@ public class ProductApiFacade implements ProductApi {
     private final ProductQueryAppService queryAppService;
     private final ProductPublishAppService publishAppService;
     private final ProductApiConverter apiConverter;
+    private final Validator validator;
 
     // ==================== 写操作 ====================
 
@@ -136,6 +140,13 @@ public class ProductApiFacade implements ProductApi {
         if (request == null) {
             log.warn("null request in {}", operation);
             throw new BizException(ProductErrorCode.PRODUCT_PARAM_INVALID);
+        }
+        // Dubbo 直连不经过 BFF 的 Bean Validation，必须在 Provider 入口再次校验
+        Set<ConstraintViolation<Object>> violations = validator.validate(request);
+        if (!violations.isEmpty()) {
+            ConstraintViolation<Object> violation = violations.iterator().next();
+            throw new BizException(ProductErrorCode.PRODUCT_PARAM_INVALID,
+                    violation.getPropertyPath() + " " + violation.getMessage());
         }
     }
 }

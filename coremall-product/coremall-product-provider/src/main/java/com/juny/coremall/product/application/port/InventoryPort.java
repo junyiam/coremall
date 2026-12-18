@@ -1,0 +1,15 @@
+package com.juny.coremall.product.application.port;
+
+
+import com.juny.coremall.inventory.api.dto.response.InventorySnapshotResponse;
+
+/**
+ *
+ * Created by jun.Y on 2026/12/18
+ */
+public interface InventoryPort {
+
+    void initializeStock(Long skuId, int initialStock, Long warehouseId);
+
+    InventorySnapshotResponse getSnapshot(Long skuId, Long warehouseId);
+}

@@ -11,6 +11,7 @@ import com.juny.coremall.product.application.assembler.ProductAssembler;
 import com.juny.coremall.product.application.command.UpdateProductCommand;
 import com.juny.coremall.product.application.port.BrandPort;
 import com.juny.coremall.product.application.port.CategoryPort;
+import com.juny.coremall.product.application.port.InventoryInitTaskRepository;
 import com.juny.coremall.product.application.port.ProductEventPublisher;
 import com.juny.coremall.product.domain.model.aggregate.Product;
 import com.juny.coremall.product.domain.model.aggregate.Sku;
@@ -26,7 +27,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  *
@@ -43,6 +49,7 @@ public class ProductUpdateAppService {
     private final ProductCacheRepository cacheRepository;
     private final ProductEventPublisher eventPublisher;
     private final SnowflakeIdGenerator idGen;
+    private final InventoryInitTaskRepository inventoryInitTaskRepository;
 
     @Transactional(rollbackFor = Exception.class)
     public ProductDetailResponse updateProduct(UpdateProductCommand cmd) {
@@ -72,29 +79,65 @@ public class ProductUpdateAppService {
         // 4. 基础信息更新（null 字段表示不修改）
         product.updateBasicInfo(cmd.productName(), brandName);
 
-        // 5. SKU 全量替换（在售状态由聚合根拒绝），生成新 skuCode，避免 sku_code 唯一索引冲突
+        // 5. SKU 全量替换：已有 ID 必须保留，避免库存与 SKU 的关联被切断；
+        //    未传 ID 的条目视为新增 SKU，并为其创建库存初始化任务。
+        List<InventoryInitTaskRepository.Task> initTasks = new ArrayList<>();
         if (cmd.skus() != null) {
+            boolean anySkuIdProvided = cmd.skus().stream()
+                    .anyMatch(s -> s.skuId() != null);
+            if (!product.getSkus().isEmpty() && !anySkuIdProvided) {
+                // 旧版调用方的全量更新不含 skuId。无法区分“编辑旧 SKU”和“全部替换”，
+                // 拒绝请求比静默重建 ID、切断库存关联更安全。
+                throw new BizException(ProductErrorCode.SKU_ID_REQUIRED,
+                        "全量更新已有商品时至少需要回传一个 skuId");
+            }
             String productNo = product.getProductNo();
+            Map<Long, Sku> existingById = product.getSkus().stream()
+                    .collect(Collectors.toMap(Sku::getId, Function.identity()));
+            Set<Long> processedIds = new HashSet<>();
             List<Sku> newSkus = new ArrayList<>(cmd.skus().size());
             for (SkuDTO s : cmd.skus()) {
-                Long skuId = idGen.nextId();
-                String skuCode = generateSkuCode(productNo, skuId);
+                Sku existing = null;
+                Long skuId = s.skuId();
+                if (skuId != null) {
+                    existing = existingById.get(skuId);
+                    if (existing == null) {
+                        throw new BizException(ProductErrorCode.SKU_NOT_FOUND,
+                                "SKU不存在或不属于当前商品, skuId=" + skuId);
+                    }
+                    if (!processedIds.add(skuId)) {
+                        throw new BizException(ProductErrorCode.PRODUCT_PARAM_INVALID,
+                                "SKU ID重复, skuId=" + skuId);
+                    }
+                } else {
+                    skuId = idGen.nextId();
+                }
+
+                String skuCode = existing != null
+                        ? existing.getSkuCode()
+                        : generateSkuCode(productNo, skuId);
                 Money marketPrice = s.marketPrice() == null
                         ? null : Money.of(s.marketPrice());
-                newSkus.add(Sku.create(
-                        s.skuName(),
-                        Money.of(s.price()),
-                        marketPrice,
-                        s.skuImage(),
-                        s.attributes(),
-                        skuId,
-                        skuCode));
+                if (existing != null) {
+                    newSkus.add(Sku.reconstitute(
+                            skuId, skuCode, s.skuName(), Money.of(s.price()), marketPrice,
+                            s.skuImage(), existing.getStatus(), s.attributes()));
+                } else {
+                    newSkus.add(Sku.create(
+                            s.skuName(), Money.of(s.price()), marketPrice,
+                            s.skuImage(), s.attributes(), skuId, skuCode));
+                    initTasks.add(InventoryInitTaskRepository.Task.pending(
+                            product.getId().value(), skuId, s.stock()));
+                }
             }
             product.updateSkus(newSkus);
         }
 
-        // 6. 落库
+        // 6. 商品与新增 SKU 的库存初始化任务在同一事务落库
         productRepository.update(product);
+        if (!initTasks.isEmpty()) {
+            inventoryInitTaskRepository.saveAll(initTasks);
+        }
 
         // 7. 缓存失效 + 事件发布
         cacheRepository.evict(product.getId().value());

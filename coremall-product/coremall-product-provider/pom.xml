@@ -25,6 +25,10 @@
             <groupId>com.juny.coremall</groupId>
             <artifactId>coremall-product-api</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.juny.coremall</groupId>
+            <artifactId>coremall-inventory-api</artifactId>
+        </dependency>
 
         <!-- ==================== 公共模块（统一响应、错误码、工具类） ==================== -->
         <dependency>
