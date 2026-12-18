@@ -2,6 +2,7 @@ package com.juny.coremall.inventory.provider.infrastructure.persistence.mapper;
 
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.juny.coremall.inventory.provider.infrastructure.persistence.po.InventoryFlowPO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -25,4 +26,19 @@ public interface InventoryFlowMapper extends BaseMapper<InventoryFlowPO> {
     long countByOrderAndOperation(@Param("orderId") Long orderId,
                                   @Param("skuId") Long skuId,
                                   @Param("operationType") String operationType);
+
+
+    /**
+     * 分页查询流水：显示列， 不 SELECT *。
+     * 走 idx_sku_time(sku_id, created_at DESC) 索引。
+     */
+    @Select("""
+            SELECT id, inventory_id, sku_id, operation_type, quantity,
+                   order_id, trace_id, created_at
+            FROM t_inventory_flow
+            WHERE sku_id = #{skuId}
+            ORDER BY created_at DESC
+            """)
+    IPage<InventoryFlowPO> selectFlowPage(IPage<InventoryFlowPO> page,
+                                          @Param("skuId") Long skuId);
 }

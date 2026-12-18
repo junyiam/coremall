@@ -4,13 +4,13 @@ server:
 
 spring:
   application:
-    name: mall-inventory
+    name: coremall-inventory-provider
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:localhost}:3306/mall_inventory?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: ${MYSQL_USER:mall_rw}
+    username: ${MYSQL_USER:coremall_rw}
     password: ${MYSQL_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:30}

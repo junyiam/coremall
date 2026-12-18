@@ -46,10 +46,7 @@ public class InventoryQueryAppService {
 
     public InventoryFlowPageResponse getFlowPage(GetFlowPageRequest request) {
         Page<InventoryFlowPO> page = new Page<>(request.pageNum(), request.pageSize());
-        IPage<InventoryFlowPO> result = flowMapper.selectPage(page,
-                Wrappers.<InventoryFlowPO>lambdaQuery()
-                        .eq(InventoryFlowPO::getSkuId, request.skuId())
-                        .orderByDesc(InventoryFlowPO::getCreatedAt));
+        IPage<InventoryFlowPO> result = flowMapper.selectFlowPage(page, request.skuId());
 
         var items = result.getRecords().stream()
                 .map(po -> new InventoryFlowPageResponse.InventoryFlowItem(
