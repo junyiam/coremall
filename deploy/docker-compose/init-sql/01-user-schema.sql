@@ -7,6 +7,9 @@ DATABASE IF NOT EXISTS `mall_user`
 
 USE `mall_user`;
 
+-- 应用账号授权：与 mall_product / mall_auth 一致，coremall_rw 访问用户库
+GRANT ALL PRIVILEGES ON `mall_user`.* TO 'coremall_rw'@'%';
+
 -- ------------------------------------ 前端用户相关表 -----------------------------------------------------
 
 CREATE TABLE `t_customer`
