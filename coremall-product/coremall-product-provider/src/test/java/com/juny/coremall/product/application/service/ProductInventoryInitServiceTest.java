@@ -1,9 +1,7 @@
 package com.juny.coremall.product.application.service;
 
-import com.juny.coremall.comm.exception.BizException;
 import com.juny.coremall.product.api.dto.comm.CategoryDTO;
 import com.juny.coremall.product.api.dto.comm.SkuDTO;
-import com.juny.coremall.product.api.enums.ProductErrorCode;
 import com.juny.coremall.product.application.command.CreateProductCommand;
 import com.juny.coremall.product.application.command.UpdateProductCommand;
 import com.juny.coremall.product.application.port.BrandPort;
@@ -35,12 +33,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -71,7 +65,7 @@ class ProductInventoryInitServiceTest {
     }
 
     @Test
-    void update_should_keep_existing_sku_id_and_only_initialize_new_sku() {
+    void update_should_replace_all_skus_with_new_ids_without_initializing_inventory() {
         Sku existing = existingSku();
         LocalDateTime now = LocalDateTime.now();
         Product product = Product.reconstitute(
@@ -79,7 +73,7 @@ class ProductInventoryInitServiceTest {
                 CategoryPath.of("1"), null, ProductStatus.OFF_SHELF,
                 List.of(existing), now, now);
         when(productRepository.findById(new ProductId(1L))).thenReturn(Optional.of(product));
-        when(idGen.nextId()).thenReturn(22L);
+        when(idGen.nextId()).thenReturn(22L, 23L);
 
         updateService.updateProduct(new UpdateProductCommand(1L, "新名称", null, null,
                 List.of(sku(11L, "旧SKU改价", "12.00", 999),
@@ -89,34 +83,37 @@ class ProductInventoryInitServiceTest {
         verify(productRepository).update(productCaptor.capture());
         assertThat(productCaptor.getValue().getSkus())
                 .extracting(Sku::getId)
-                .containsExactly(11L, 22L);
-        assertThat(productCaptor.getValue().getSkus().getFirst().getSkuCode())
-                .isEqualTo("P20261218000001-000011");
-        assertThat(productCaptor.getValue().getSkus().getFirst().getStatus())
-                .isEqualTo(SkuStatus.OFF_SHELF);
+                .containsExactly(22L, 23L);
+        assertThat(productCaptor.getValue().getSkus())
+                .extracting(Sku::getSkuCode)
+                .containsExactly("P20261218000001-000022",
+                        "P20261218000001-000023");
+        assertThat(productCaptor.getValue().getSkus())
+                .extracting(Sku::getStatus)
+                .containsOnly(SkuStatus.DRAFT);
 
-        verify(inventoryApiClient).initializeStock(22L, 7, 0L);
-        verify(inventoryApiClient, never()).initializeStock(11L, 999, 0L);
+        verifyNoInteractions(inventoryApiClient);
     }
 
     @Test
-    void update_should_reject_legacy_payload_without_any_sku_id() {
+    void update_should_accept_legacy_payload_without_any_sku_id() {
         Product product = Product.reconstitute(
                 new ProductId(1L), "P20261218000001", "商品", 1L,
                 CategoryPath.of("1"), null, ProductStatus.OFF_SHELF,
                 List.of(existingSku()), LocalDateTime.now(), LocalDateTime.now());
         when(productRepository.findById(new ProductId(1L))).thenReturn(Optional.of(product));
+        when(idGen.nextId()).thenReturn(22L);
 
-        assertThatThrownBy(() -> updateService.updateProduct(new UpdateProductCommand(
+        updateService.updateProduct(new UpdateProductCommand(
                 1L, "旧页面编辑", null, null,
-                List.of(sku(null, "旧SKU", "12.00", null)))))
-                .isInstanceOf(BizException.class)
-                .satisfies(e -> assertThat(((BizException) e).getErrorCode())
-                        .isEqualTo(ProductErrorCode.SKU_ID_REQUIRED));
+                List.of(sku(null, "旧SKU", "12.00", null))));
 
-        verify(productRepository, never()).update(any());
-        verify(inventoryApiClient, never())
-                .initializeStock(anyLong(), anyInt(), any());
+        ArgumentCaptor<Product> productCaptor = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).update(productCaptor.capture());
+        assertThat(productCaptor.getValue().getSkus())
+                .extracting(Sku::getId)
+                .containsExactly(22L);
+        verifyNoInteractions(inventoryApiClient);
     }
 
     private Sku existingSku() {
