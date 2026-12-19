@@ -26,6 +26,8 @@ mybatis-plus:
 coremall:
   id:
     worker-id: ${WORKER_ID:600}
+  inventory:
+    low-stock-threshold: ${LOW_STOCK_THRESHOLD:10}
 
 logging:
   level:

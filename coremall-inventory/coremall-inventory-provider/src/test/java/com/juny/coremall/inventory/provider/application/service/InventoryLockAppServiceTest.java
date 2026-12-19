@@ -9,6 +9,7 @@ import com.juny.coremall.inventory.provider.domain.model.aggregate.Inventory;
 import com.juny.coremall.inventory.provider.domain.model.valueobject.SkuId;
 import com.juny.coremall.inventory.provider.domain.repository.InventoryRepository;
 import com.juny.coremall.inventory.provider.infrastructure.mq.producer.InventoryEventPublisher;
+import com.juny.coremall.inventory.provider.infrastructure.mq.producer.LowStockAlertPublisher;
 import com.juny.coremall.inventory.provider.infrastructure.persistence.mapper.InventoryFlowMapper;
 import com.juny.coremall.inventory.provider.infrastructure.persistence.po.InventoryFlowPO;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,8 @@ class InventoryLockAppServiceTest {
     @Mock
     InventoryEventPublisher eventPublisher;
     @Mock
+    LowStockAlertPublisher lowStockAlertPublisher;
+    @Mock
     SnowflakeIdGenerator idGen;
 
     @InjectMocks
@@ -58,6 +61,7 @@ class InventoryLockAppServiceTest {
         verify(inventoryRepository).update(inv);
         verify(flowMapper).insert((InventoryFlowPO) any());
         verify(eventPublisher).publishInventoryChanged(10001L, 90);
+        verify(lowStockAlertPublisher).checkAndPublish(10001L, 0L, 90);
     }
 
     @Test

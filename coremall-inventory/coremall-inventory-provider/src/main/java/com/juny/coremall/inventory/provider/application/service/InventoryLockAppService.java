@@ -12,6 +12,7 @@ import com.juny.coremall.inventory.provider.domain.model.aggregate.Inventory;
 import com.juny.coremall.inventory.provider.domain.model.enums.StockOperationType;
 import com.juny.coremall.inventory.provider.domain.model.valueobject.SkuId;
 import com.juny.coremall.inventory.provider.infrastructure.mq.producer.InventoryEventPublisher;
+import com.juny.coremall.inventory.provider.infrastructure.mq.producer.LowStockAlertPublisher;
 import com.juny.coremall.inventory.provider.infrastructure.persistence.mapper.InventoryFlowMapper;
 import com.juny.coremall.inventory.provider.infrastructure.persistence.po.InventoryFlowPO;
 import com.juny.coremall.inventory.provider.domain.repository.InventoryRepository;
@@ -32,7 +33,8 @@ public class InventoryLockAppService {
 
     private final InventoryRepository inventoryRepository;
     private final InventoryFlowMapper flowMapper;
-    private final InventoryEventPublisher eventPublisher;
+    private final InventoryEventPublisher inventoryEventPublisher;
+    private final LowStockAlertPublisher lowStockAlertPublisher;
     private final SnowflakeIdGenerator idGen;
 
     /**
@@ -73,8 +75,12 @@ public class InventoryLockAppService {
                 request.quantity(), request.orderId());
 
         // 5. 发事件（afterCommit）
-        eventPublisher.publishInventoryChanged(
+        inventoryEventPublisher.publishInventoryChanged(
                 request.skuId(), inv.getAvailableStock());
+
+        // 6. 低库存检查
+        lowStockAlertPublisher.checkAndPublish(
+                request.skuId(), request.warehouseId(), inv.getAvailableStock());
 
         log.info("stock locked, skuId={}, orderId={}, qty={}, remaining={}",
                 request.skuId(), request.orderId(), request.quantity(),
