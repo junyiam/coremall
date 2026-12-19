@@ -141,7 +141,7 @@ ProductApiFacade ──► AppService（用例编排）
 - **响应信封**：所有对外接口返回 `ApiResponse<T>`，错误码由 `ErrorCode` 接口抽象，按 `ErrorCategory` 区分客户端/业务/系统三类。
 - **异常处理**：业务代码只抛 `BizException` / `SystemException`，由 `ProductExceptionHandler`（商品服务）、`InventoryExceptionHandler`（库存服务）、`AuthExceptionHandler`（认证服务）统一捕获转换，Controller/Facade 不写 try/catch。
 - **数据库约定**：`@TableLogic` 逻辑删除、`@Version` 乐观锁、审计字段（创建/更新人、时间）自动填充；商品库业务表以 `deploy/docker-compose/init-sql/05-product-schema.sql` 为准（`t_product`、`t_sku`、`t_category`、`t_brand`、`t_product_audit` 五张表）。用户库以 `01-user-schema.sql` 为准（消费者、管理员、角色、权限、登录日志等 11 张表），`02-user-data.sql` 提供超管与权限点种子数据。库存库使用 `07-inventory-schema.sql`，包含库存表 `t_inventory` 与流水表 `t_inventory_flow`；`available_stock`、`locked_stock`、`sold_stock` 分别记录可售、锁定和已售数量，`(sku_id, warehouse_id)` 唯一，`(order_id, inventory_id, operation_type)` 唯一约束保证同一订单库存操作不会重复落流水。
-- **SKU 与初始库存**：创建商品或编辑时新增 SKU，请求中的 `stock` 作为默认仓（`warehouseId=0`）的初始可售库存；更新已有 SKU 时忽略 `stock`。全量更新 SKU 列表时，已有条目必须回传详情中的 `skuId`，服务据此保留原 SKU ID、编码、状态及其库存关联；混合请求中未传 `skuId` 的条目按新增 SKU 处理并生成新 ID。若商品已有 SKU、但整个更新列表全部未传 `skuId`（旧版管理端或旧调用方），服务返回 `202014` 拒绝更新，避免无法区分编辑与全部替换而误断库存关联；此时需刷新页面或升级调用方。商品事务提交后，服务同步逐 SKU 调用库存服务初始化；单个 SKU 失败只记录错误日志，不回滚已提交的商品，当前也没有自动补偿任务，需人工对账处理。同一 SKU 和仓库重复初始化幂等返回，不覆盖已有库存。
+- **SKU 与初始库存**：创建商品时，请求中的 `stock` 作为默认仓（`warehouseId=0`）的初始可售库存，商品事务提交后由商品服务同步逐 SKU 调用库存服务初始化。商品编辑时的 SKU 全量替换会忽略请求中的 `skuId` 和 `stock`，为列表中的每个条目生成新的 SKU ID 与编码，旧 SKU 在仓储差异更新时被逻辑删除；更新流程不会调用库存初始化。因此，编辑保存后的 SKU 不继承旧 SKU 的库存关联，也不会按请求中的库存数量补建库存，执行全量 SKU 编辑前需确认库存迁移与对账方案。单个初始化失败只记录错误日志，不回滚已提交的商品，当前也没有自动补偿任务，需人工对账处理。同一 SKU 和仓库重复初始化幂等返回，不覆盖已有库存。
 
 ### 2.5 认证与鉴权（JWT + RBAC）
 
@@ -246,11 +246,12 @@ REDIS_PASSWORD=<.env.dev 中的 REDIS_PASSWORD> \
 cd coremall-inventory/coremall-inventory-provider
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
 MYSQL_PASSWORD=<.env.dev 中的 MYSQL_PASSWORD> \
+REDIS_PASSWORD=<.env.dev 中的 REDIS_PASSWORD> \
 NACOS_PASSWORD=<.env.dev 中的 NACOS_PASSWORD> \
 ../../mvnw spring-boot:run
 ```
 
-启动成功标志：日志出现 `Started InventoryProviderApplication`，`curl http://localhost:8086/actuator/health` 返回 `{"status":"UP"}`。库存库需先导入 `deploy/docker-compose/init-sql/07-inventory-schema.sql`；已导入旧版 07 的环境还需执行 `09-inventory-flow-idempotency.sql`。已有 MySQL 数据卷不会自动重跑初始化脚本。
+启动成功标志：日志出现 `Started InventoryProviderApplication`，`curl http://localhost:8086/actuator/health` 返回 `{"status":"UP"}`。库存服务的 Redis 地址和密码分别通过 `REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 注入，健康检查包含 Redis 连通性，连接失败时健康接口返回 503。库存库需先导入 `deploy/docker-compose/init-sql/07-inventory-schema.sql`；已导入旧版 07 的环境还需执行 `09-inventory-flow-idempotency.sql`。已有 MySQL 数据卷不会自动重跑初始化脚本。
 
 认证服务：
 
