@@ -15,6 +15,18 @@ spring:
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:30}
       minimum-idle: ${DB_POOL_MIN:10}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 3s
 
 dubbo:
   application:
